@@ -1,17 +1,31 @@
-# Citu Compiler — Phase 1 placeholder Makefile
-# Later phases will compile src/*.c into citu.exe
+# Citu Compiler — Phase 2 (lexer + parser)
 
 CC      = gcc
-CFLAGS  = -std=c11 -Wall -Wextra -Iinclude
-SRCS    =
-OBJS    =
-TARGET  = citu.exe
+CFLAGS  = -std=c11 -Wall -Wextra -Wpedantic -Iinclude
+LDFLAGS =
 
-.PHONY: all clean check-headers
+SRCS = src/common.c src/lexer.c src/parser.c src/ast_print.c src/main.c
+OBJS = $(SRCS:src/%.c=build/%.o)
+TARGET = citu.exe
 
-all:
-	@echo Phase 1: no compiler sources yet. Headers live in include/
-	@echo Next: Phase 2 will add src/lexer.c and wire this Makefile.
+.PHONY: all clean check-headers dirs
+
+all: dirs $(TARGET)
+
+dirs:
+	@if not exist build mkdir build
+	@if not exist out mkdir out
+
+$(TARGET): $(OBJS)
+	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDFLAGS)
+
+build/%.o: src/%.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	-if exist build rd /S /Q build
+	-if exist $(TARGET) del /Q $(TARGET)
+	-if exist out\* del /Q out\*
 
 check-headers:
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/common.h
@@ -20,10 +34,6 @@ check-headers:
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/ast.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/symtab.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/ir.h
-	@echo All headers OK.
-
-clean:
-	-del /Q $(TARGET) 2>NUL
-	-del /Q *.o 2>NUL
-	-if exist out rd /S /Q out
-	-if not exist out mkdir out
+	$(CC) $(CFLAGS) -fsyntax-only -x c include/lexer.h
+	$(CC) $(CFLAGS) -fsyntax-only -x c include/parser.h
+	$(CC) $(CFLAGS) -fsyntax-only -x c include/ast_print.h

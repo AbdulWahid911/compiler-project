@@ -1,0 +1,46 @@
+/* khali, ashariya, harf, mantiqi, gcd, ++, += */
+khali greet(harf c) {
+    likho("char = ", c, "\n");
+}
+
+adad gcd(adad x, adad y) {
+    jabtak (y != 0) {
+        adad t;
+        t = y;
+        y = x % y;
+        x = t;
+    }
+    wapas x;
+}
+
+mantiqi is_prime(adad n) {
+    adad i;
+    agar (n <= 1) { wapas ghalat; }
+    dohrao (i = 2; i * i <= n; i++) {
+        agar (n % i == 0) { wapas ghalat; }
+    }
+    wapas sahi;
+}
+
+adad asal() {
+    ashariya x;
+    ashariya y;
+    mantiqi ok;
+    adad g;
+    x = 3.5;
+    y = 2.0;
+    x *= y;
+    likho("x = ", x, "\n");
+    greet('A');
+    g = gcd(48, 18);
+    likho("gcd = ", g, "\n");
+    ok = is_prime(7) && !is_prime(8);
+    agar (ok || ghalat) {
+        agar (sahi) { likho("prime logic ok\n"); }
+        magar { likho("inner else\n"); }
+    } magar { likho("outer else\n"); }
+    g++;
+    g += 1;
+    likho("g = ", g, "\n");
+    wapas 0;
+}

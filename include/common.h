@@ -2,8 +2,10 @@
 #define CITU_COMMON_H
 
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 
 /* ---- Source location (1-based line/col) ---- */
 typedef struct SourceLoc {
@@ -45,8 +47,13 @@ typedef struct DiagList {
 
 void diag_list_init(DiagList *list);
 void diag_list_push(DiagList *list, DiagSeverity sev, SourceLoc loc, const char *msg);
+void diag_add(DiagList *list, DiagSeverity sev, SourceLoc loc, const char *fmt, ...);
+void diag_print(const DiagList *list, FILE *out);
 void diag_list_free(DiagList *list);
 int  diag_error_count(const DiagList *list);
+
+char *xstrdup(Arena *a, const char *s);
+char *xstrndup(Arena *a, const char *s, size_t n);
 
 /* ---- Dynamic-array helpers (used by TokenList, DiagList, etc.) ---- */
 #define DA_INIT_CAP 16

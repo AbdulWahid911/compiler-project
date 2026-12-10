@@ -1,31 +1,31 @@
 @echo off
-REM Citu Compiler — Phase 1 placeholder build script (MinGW-w64 gcc)
-REM Usage: build.bat
+setlocal EnableExtensions
 
-setlocal
 set CC=gcc
-set CFLAGS=-std=c11 -Wall -Wextra -Iinclude
+set CFLAGS=-std=c11 -Wall -Wextra -Wpedantic -Iinclude
 
-echo [Citu] Phase 1: skeleton only — no src/*.c to compile yet.
-echo [Citu] Checking headers with gcc -fsyntax-only ...
+if not exist build mkdir build
+if not exist out mkdir out
 
-%CC% %CFLAGS% -fsyntax-only -x c include/common.h
+echo [Citu] Compiling...
+%CC% %CFLAGS% -c src/common.c -o build/common.o
 if errorlevel 1 goto :fail
-%CC% %CFLAGS% -fsyntax-only -x c include/token.h
+%CC% %CFLAGS% -c src/lexer.c -o build/lexer.o
 if errorlevel 1 goto :fail
-%CC% %CFLAGS% -fsyntax-only -x c include/types.h
+%CC% %CFLAGS% -c src/parser.c -o build/parser.o
 if errorlevel 1 goto :fail
-%CC% %CFLAGS% -fsyntax-only -x c include/ast.h
+%CC% %CFLAGS% -c src/ast_print.c -o build/ast_print.o
 if errorlevel 1 goto :fail
-%CC% %CFLAGS% -fsyntax-only -x c include/symtab.h
-if errorlevel 1 goto :fail
-%CC% %CFLAGS% -fsyntax-only -x c include/ir.h
+%CC% %CFLAGS% -c src/main.c -o build/main.o
 if errorlevel 1 goto :fail
 
-echo [Citu] All headers passed syntax check.
-echo [Citu] Done.
+echo [Citu] Linking citu.exe...
+%CC% %CFLAGS% -o citu.exe build/common.o build/lexer.o build/parser.o build/ast_print.o build/main.o
+if errorlevel 1 goto :fail
+
+echo [Citu] Build OK: citu.exe
 exit /b 0
 
 :fail
-echo [Citu] Header check FAILED.
+echo [Citu] Build FAILED.
 exit /b 1
