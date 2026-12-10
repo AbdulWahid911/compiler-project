@@ -1,0 +1,9 @@
+/* expected: ';' after karo-jabtak */
+adad asal() {
+    adad x;
+    x = 1;
+    karo {
+        x = 0;
+    } jabtak (x)
+    wapas 0;
+}

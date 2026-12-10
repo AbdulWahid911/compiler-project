@@ -1,8 +1,11 @@
 #include "ast_print.h"
 
 #include "token.h"
+#include "types.h"
 
 #include <stdio.h>
+
+static int g_typed = 0;
 
 static const char *type_name(TypeKind k) {
     switch (k) {
@@ -45,6 +48,17 @@ static const char *op_text(TokenType t) {
 static void indent(FILE *f, int depth) {
     int i;
     for (i = 0; i < depth; i++) fputs("  ", f);
+}
+
+static void print_type_annot(FILE *f, const Node *n) {
+    if (!g_typed) return;
+    if (n->kind == ND_LITERAL && n->as.literal.lit_kind == TOK_STRING_LITERAL) {
+        fputs(" : str", f);
+        return;
+    }
+    if (n->type) {
+        fprintf(f, " : %s", type_to_string(n->type));
+    }
 }
 
 static void print_lit_value(FILE *f, const Node *n) {
@@ -98,23 +112,25 @@ static void write_node(const Node *n, FILE *f, int depth) {
     switch (n->kind) {
     case ND_PROGRAM:
         fputs("Program\n", f);
-        for (i = 0; i < n->as.program.decl_count; i++) {
+        for (i = 0; i < n->as.program.decl_count; i++)
             write_child(n->as.program.decls[i], f, depth + 1);
-        }
         break;
 
     case ND_FUNC_DECL:
-        fprintf(f, "FuncDecl %s %s\n", type_name(n->as.func_decl.ret_kind),
+        fprintf(f, "FuncDecl %s %s", type_name(n->as.func_decl.ret_kind),
                 n->as.func_decl.name ? n->as.func_decl.name : "?");
-        for (i = 0; i < n->as.func_decl.param_count; i++) {
+        print_type_annot(f, n);
+        fputs("\n", f);
+        for (i = 0; i < n->as.func_decl.param_count; i++)
             write_child(n->as.func_decl.params[i], f, depth + 1);
-        }
         write_child(n->as.func_decl.body, f, depth + 1);
         break;
 
     case ND_PARAM:
-        fprintf(f, "Param %s %s\n", type_name(n->as.param.type_kind),
+        fprintf(f, "Param %s %s", type_name(n->as.param.type_kind),
                 n->as.param.name ? n->as.param.name : "?");
+        print_type_annot(f, n);
+        fputs("\n", f);
         break;
 
     case ND_VAR_DECL:
@@ -132,12 +148,12 @@ static void write_node(const Node *n, FILE *f, int depth) {
                     type_name(n->as.var_decl.type_kind),
                     n->as.var_decl.name ? n->as.var_decl.name : "?");
         }
+        print_type_annot(f, n);
         if (n->as.var_decl.init) {
-            /* Inline simple int literal for ConstDecl style: MAX_N = 10 */
-            if (n->as.var_decl.init->kind == ND_LITERAL &&
+            if (!g_typed && n->as.var_decl.init->kind == ND_LITERAL &&
                 n->as.var_decl.init->as.literal.lit_kind == TOK_INT_LITERAL) {
                 fprintf(f, " = %d\n", n->as.var_decl.init->as.literal.value.int_val);
-            } else if (n->as.var_decl.init->kind == ND_UNARY_OP &&
+            } else if (!g_typed && n->as.var_decl.init->kind == ND_UNARY_OP &&
                        n->as.var_decl.init->as.unary.op == TOK_MINUS &&
                        n->as.var_decl.init->as.unary.operand &&
                        n->as.var_decl.init->as.unary.operand->kind == ND_LITERAL &&
@@ -155,18 +171,16 @@ static void write_node(const Node *n, FILE *f, int depth) {
 
     case ND_BLOCK:
         fputs("Block\n", f);
-        for (i = 0; i < n->as.block.stmt_count; i++) {
+        for (i = 0; i < n->as.block.stmt_count; i++)
             write_child(n->as.block.stmts[i], f, depth + 1);
-        }
         break;
 
     case ND_IF_STMT:
         fputs("IfStmt\n", f);
         write_child(n->as.if_stmt.cond, f, depth + 1);
         write_child(n->as.if_stmt.then_branch, f, depth + 1);
-        if (n->as.if_stmt.else_branch) {
+        if (n->as.if_stmt.else_branch)
             write_child(n->as.if_stmt.else_branch, f, depth + 1);
-        }
         break;
 
     case ND_WHILE_STMT:
@@ -199,16 +213,14 @@ static void write_node(const Node *n, FILE *f, int depth) {
 
     case ND_RETURN_STMT:
         fputs("ReturnStmt\n", f);
-        if (n->as.return_stmt.expr) {
+        if (n->as.return_stmt.expr)
             write_child(n->as.return_stmt.expr, f, depth + 1);
-        }
         break;
 
     case ND_PRINT_STMT:
         fputs("PrintStmt\n", f);
-        for (i = 0; i < n->as.print_stmt.arg_count; i++) {
+        for (i = 0; i < n->as.print_stmt.arg_count; i++)
             write_child(n->as.print_stmt.args[i], f, depth + 1);
-        }
         break;
 
     case ND_READ_STMT:
@@ -235,35 +247,45 @@ static void write_node(const Node *n, FILE *f, int depth) {
         break;
 
     case ND_BINARY_OP:
-        fprintf(f, "BinaryOp %s\n", op_text(n->as.binary.op));
+        fprintf(f, "BinaryOp %s", op_text(n->as.binary.op));
+        print_type_annot(f, n);
+        fputs("\n", f);
         write_child(n->as.binary.left, f, depth + 1);
         write_child(n->as.binary.right, f, depth + 1);
         break;
 
     case ND_UNARY_OP:
-        fprintf(f, "UnaryOp %s\n", op_text(n->as.unary.op));
+        fprintf(f, "UnaryOp %s", op_text(n->as.unary.op));
+        print_type_annot(f, n);
+        fputs("\n", f);
         write_child(n->as.unary.operand, f, depth + 1);
         break;
 
     case ND_CALL:
-        fprintf(f, "Call %s\n", n->as.call.name ? n->as.call.name : "?");
-        for (i = 0; i < n->as.call.arg_count; i++) {
+        fprintf(f, "Call %s", n->as.call.name ? n->as.call.name : "?");
+        print_type_annot(f, n);
+        fputs("\n", f);
+        for (i = 0; i < n->as.call.arg_count; i++)
             write_child(n->as.call.args[i], f, depth + 1);
-        }
         break;
 
     case ND_IDENTIFIER:
-        fprintf(f, "Identifier %s\n", n->as.ident.name ? n->as.ident.name : "?");
+        fprintf(f, "Identifier %s", n->as.ident.name ? n->as.ident.name : "?");
+        print_type_annot(f, n);
+        fputs("\n", f);
         break;
 
     case ND_INDEX_EXPR:
-        fputs("IndexExpr\n", f);
+        fputs("IndexExpr", f);
+        print_type_annot(f, n);
+        fputs("\n", f);
         write_child(n->as.index_expr.array, f, depth + 1);
         write_child(n->as.index_expr.index, f, depth + 1);
         break;
 
     case ND_LITERAL:
         print_lit_value(f, n);
+        print_type_annot(f, n);
         fputs("\n", f);
         break;
 
@@ -274,9 +296,14 @@ static void write_node(const Node *n, FILE *f, int depth) {
 }
 
 void ast_write_text(const Node *root, FILE *f) {
-    if (!root) {
-        fputs("(null)\n", f);
-        return;
-    }
+    g_typed = 0;
+    if (!root) { fputs("(null)\n", f); return; }
     write_node(root, f, 0);
+}
+
+void ast_write_typed_text(const Node *root, FILE *f) {
+    g_typed = 1;
+    if (!root) { fputs("(null)\n", f); return; }
+    write_node(root, f, 0);
+    g_typed = 0;
 }

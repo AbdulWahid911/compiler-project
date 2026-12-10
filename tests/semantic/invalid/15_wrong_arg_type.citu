@@ -1,0 +1,7 @@
+/* expect: argument */
+adad f(adad x) {
+    wapas x;
+}
+adad asal() {
+    wapas f(sahi);
+}

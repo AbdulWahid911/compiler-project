@@ -1,0 +1,6 @@
+/* expect: cannot assign */
+adad asal() {
+    adad x;
+    x = 1.5;
+    wapas 0;
+}

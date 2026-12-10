@@ -1,0 +1,94 @@
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+
+set /a PASS=0
+set /a FAIL=0
+set EXE=..\citu.exe
+
+if not exist "%EXE%" (
+  echo citu.exe not found. Run build.bat from the repo root first.
+  exit /b 1
+)
+
+call :run_expect_zero valid\*.citu "PARSER VALID"
+call :run_expect_one invalid\*.citu "PARSER INVALID"
+call :run_expect_zero semantic\valid\*.citu "SEMANTIC VALID"
+call :run_semantic_invalid
+call :run_semantic_warnings
+
+echo.
+echo Results: !PASS! passed, !FAIL! failed
+if not !FAIL! EQU 0 exit /b 1
+exit /b 0
+
+:run_expect_zero
+echo.
+echo === %~2 (expect exit 0) ===
+for %%F in (%~1) do (
+  "%EXE%" "%%F" >nul 2>&1
+  set EC=!ERRORLEVEL!
+  if !EC! EQU 0 (
+    echo PASS  %%F
+    set /a PASS=!PASS!+1
+  ) else (
+    echo FAIL  %%F  ^(expected 0, got !EC!^)
+    set /a FAIL=!FAIL!+1
+  )
+)
+exit /b 0
+
+:run_expect_one
+echo.
+echo === %~2 (expect exit 1) ===
+for %%F in (%~1) do (
+  "%EXE%" "%%F" >nul 2>&1
+  set EC=!ERRORLEVEL!
+  if !EC! EQU 1 (
+    echo PASS  %%F
+    set /a PASS=!PASS!+1
+  ) else (
+    echo FAIL  %%F  ^(expected 1, got !EC!^)
+    set /a FAIL=!FAIL!+1
+  )
+)
+exit /b 0
+
+:run_semantic_invalid
+echo.
+echo === SEMANTIC INVALID (expect exit 1 + message) ===
+for %%F in (semantic\invalid\*.citu) do (
+  set "EXPECT="
+  for /f "usebackq delims=" %%E in (`powershell -NoProfile -Command "$l=(Get-Content -LiteralPath '%%F' -TotalCount 1); if ($l -match 'expect:\s*(.+?)\s*\*/') { $matches[1].Trim() }"`) do set "EXPECT=%%E"
+  "%EXE%" "%%F" >nul 2> "%TEMP%\citu_sem_err.txt"
+  set EC=!ERRORLEVEL!
+  set FOUND=0
+  findstr /i /c:"!EXPECT!" "%TEMP%\citu_sem_err.txt" >nul 2>&1 && set FOUND=1
+  if !EC! EQU 1 if !FOUND! EQU 1 (
+    echo PASS  %%F
+    set /a PASS=!PASS!+1
+  ) else (
+    echo FAIL  %%F  ^(ec=!EC! expect='!EXPECT!' found=!FOUND!^)
+    type "%TEMP%\citu_sem_err.txt"
+    set /a FAIL=!FAIL!+1
+  )
+)
+exit /b 0
+
+:run_semantic_warnings
+echo.
+echo === SEMANTIC WARNINGS (expect exit 0 + warning) ===
+for %%F in (semantic\warnings\*.citu) do (
+  "%EXE%" "%%F" >nul 2> "%TEMP%\citu_sem_warn.txt"
+  set EC=!ERRORLEVEL!
+  set FOUND=0
+  findstr /i /c:"warning:" "%TEMP%\citu_sem_warn.txt" >nul 2>&1 && set FOUND=1
+  if !EC! EQU 0 if !FOUND! EQU 1 (
+    echo PASS  %%F
+    set /a PASS=!PASS!+1
+  ) else (
+    echo FAIL  %%F  ^(ec=!EC! warning-found=!FOUND!^)
+    type "%TEMP%\citu_sem_warn.txt"
+    set /a FAIL=!FAIL!+1
+  )
+)
+exit /b 0

@@ -1,0 +1,8 @@
+/* expect: undeclared function */
+adad asal() {
+    later();
+    wapas 0;
+}
+adad later() {
+    wapas 1;
+}

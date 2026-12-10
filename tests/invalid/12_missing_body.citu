@@ -1,0 +1,5 @@
+/* expected: missing function body / expected '{' */
+adad foo();
+adad asal() {
+    wapas 0;
+}

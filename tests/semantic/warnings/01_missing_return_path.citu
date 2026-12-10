@@ -1,0 +1,9 @@
+/* expect warning: may reach end without returning */
+adad f(adad x) {
+    agar (x > 0) {
+        wapas 1;
+    }
+}
+adad asal() {
+    wapas f(1);
+}

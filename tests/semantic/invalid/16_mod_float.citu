@@ -1,0 +1,7 @@
+/* expect: integer operands */
+adad asal() {
+    ashariya x;
+    x = 3.0;
+    likho(x % 2.0, "\n");
+    wapas 0;
+}

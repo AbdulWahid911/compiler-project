@@ -1,0 +1,6 @@
+/* expect: khali function */
+khali f() { }
+adad asal() {
+    likho(f(), "\n");
+    wapas 0;
+}

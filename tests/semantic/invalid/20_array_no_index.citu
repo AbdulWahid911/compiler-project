@@ -1,0 +1,6 @@
+/* expect: must be indexed */
+adad a[3];
+adad asal() {
+    likho(a, "\n");
+    wapas 0;
+}

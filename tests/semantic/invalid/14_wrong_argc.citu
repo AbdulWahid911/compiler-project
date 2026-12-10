@@ -1,0 +1,7 @@
+/* expect: expects */
+adad f(adad x, adad y) {
+    wapas x + y;
+}
+adad asal() {
+    wapas f(1);
+}

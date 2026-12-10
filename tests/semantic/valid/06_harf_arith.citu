@@ -1,0 +1,9 @@
+/* harf arithmetic promotes to adad */
+adad asal() {
+    harf c;
+    adad n;
+    c = 'a';
+    n = c + 1;
+    likho(n, "\n");
+    wapas 0;
+}

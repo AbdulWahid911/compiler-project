@@ -1,89 +1,55 @@
 # Citu Compiler
 
-A simple multi-phase compiler for **Citu**, a C-like language with Roman Urdu keywords.  
-Course project — Compiler Construction.
+Simple multi-phase compiler for **Citu** (C-like, Roman Urdu keywords), written in C11.
 
 | Field | Value |
 |-------|-------|
 | Student | Abdul Wahid |
 | Roll No | BSCS23189 |
-| Host language | C11 |
-| Target (Phase 6) | x86-64 NASM, Windows x64 (`nasm -f win64` + MinGW `gcc`) |
+| Host | C11 (MinGW-w64 gcc) |
+| Target (Phase 6) | x86-64 NASM, Windows x64 |
 
-**Current status: Phase 1 complete** — design document, example programs, header declarations, and repo skeleton only. No lexer/parser/codegen yet.
+## Status
 
-## Language (short)
+- [x] Phase 1 — design, examples, headers
+- [x] Phase 2 — Lexer and parser
+- [x] Phase 3 — Semantic analysis
+- [ ] Phase 4 — TAC generation
+- [ ] Phase 5 — Optimizer
+- [ ] Phase 6 — x86-64 backend
 
-- Types: `adad` (int32), `ashariya` (double), `harf` (char), `mantiqi` (bool), `khali` (void return)
-- Entry: `adad asal() { ... }`
-- I/O: `likho(...)` / `parho(target)` — type-driven, no format strings
-- Source files: plain ASCII, extension `.citu`
-
-Full rules: [`docs/Phase1_Citu_Design.md`](docs/Phase1_Citu_Design.md)
-
-## Repo layout
-
-```
-README.md  PROJECT_SPEC.md  Makefile  build.bat  .gitignore
-docs/Phase1_Citu_Design.md
-examples/*.citu
-include/*.h          # declarations only
-src/                 # Phases 2–6
-tests/
-out/                 # generated artifacts (gitignored)
-```
-
-## Windows build (Phases 2+)
-
-**Tools:** MinGW-w64 `gcc`, `mingw32-make`, and (Phase 6) NASM.
+## Build
 
 ```bat
-REM After Phase 2 sources exist:
+build.bat
+REM or:
 mingw32-make
-REM or:
-build.bat
 ```
 
-**Phase 1 check** (headers only):
+## CLI (Phase 3)
 
 ```bat
-build.bat
-REM or:
-mingw32-make check-headers
+citu.exe prog.citu
+citu.exe prog.citu --emit-tokens --emit-ast --emit-sym --emit-typed-ast
 ```
 
-Requires `gcc` on `PATH` (`-std=c11 -Wall -Wextra -Iinclude -fsyntax-only`).
+| Flag | Output |
+|------|--------|
+| `--emit-tokens` | `out/<base>.tokens` |
+| `--emit-ast` | `out/<base>.ast.txt` |
+| `--emit-sym` | `out/<base>.sym.txt` |
+| `--emit-typed-ast` | `out/<base>.ast.typed.txt` |
+| `--out-dir DIR` | output directory (default `out`) |
 
-## Planned CLI
+Exit: `0` success (warnings OK), `1` errors, `2` usage/I/O.
 
+## Tests
+
+```bat
+cd tests
+run_tests.bat
 ```
-citu.exe prog.citu [--emit-tokens] [--emit-ast] [--emit-tac] [-O1|-O2] [-o prog.exe]
-```
 
-| Flag | Output under `out/` |
-|------|---------------------|
-| `--emit-tokens` | `<base>.tokens` |
-| `--emit-ast` | `<base>.ast.txt` |
-| `--emit-tac` | `<base>.tac` |
-| `-O1` | `<base>.opt1.tac` |
-| `-O2` | `<base>.opt2.tac`, `<base>.opt.report.txt` |
-| `-o` | executable path (default `out/<base>.exe`) |
+## Docs
 
-Backend chain: `.asm` → `nasm -f win64` → `.obj` → `gcc … -o .exe`.
-
-## Examples
-
-| File | Demonstrates |
-|------|----------------|
-| `examples/01_hello_factorial.citu` | recursion, `mustaqil`, `agar`/`magar` |
-| `examples/02_loops_arrays.citu` | loops, array, `parho`, `roko`/`jari` |
-| `examples/03_functions_logic.citu` | `khali`, floats, bool logic, GCD/prime |
-
-## Phases
-
-1. Design & skeleton ← **you are here**
-2. Lexer + recursive-descent parser
-3. Semantic analysis
-4. TAC generation
-5. Simple optimizer
-6. x86-64 NASM backend
+`docs/Phase1_Citu_Design.md`, `PROJECT_SPEC.md`

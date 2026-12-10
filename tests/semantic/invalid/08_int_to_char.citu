@@ -1,0 +1,6 @@
+/* expect: cannot assign */
+adad asal() {
+    harf c;
+    c = 65;
+    wapas 0;
+}

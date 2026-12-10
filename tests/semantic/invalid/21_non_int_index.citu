@@ -1,0 +1,8 @@
+/* expect: array index must be adad */
+adad a[3];
+adad asal() {
+    ashariya i;
+    i = 1.0;
+    likho(a[i], "\n");
+    wapas 0;
+}

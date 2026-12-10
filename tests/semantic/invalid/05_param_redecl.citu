@@ -1,0 +1,8 @@
+/* expect: redeclaration */
+adad f(adad n) {
+    adad n;
+    wapas n;
+}
+adad asal() {
+    wapas f(1);
+}

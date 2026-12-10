@@ -1,0 +1,4 @@
+/* expect: asal */
+adad asal(adad n) {
+    wapas n;
+}

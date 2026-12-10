@@ -1,0 +1,6 @@
+/* expected: malformed number */
+adad asal() {
+    adad x;
+    x = 12abc;
+    wapas 0;
+}

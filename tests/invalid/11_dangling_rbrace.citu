@@ -1,0 +1,5 @@
+/* expected: unexpected token */
+adad asal() {
+    wapas 0;
+}
+}

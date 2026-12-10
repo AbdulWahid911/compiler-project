@@ -1,0 +1,12 @@
+/* dohrao with empty init/cond/update */
+adad asal() {
+    adad i;
+    i = 0;
+    dohrao (; ; ) {
+        agar (i >= 3) {
+            roko;
+        }
+        i++;
+    }
+    wapas 0;
+}

@@ -1,0 +1,4 @@
+/* expected: unterminated comment
+adad asal() {
+    wapas 0;
+}

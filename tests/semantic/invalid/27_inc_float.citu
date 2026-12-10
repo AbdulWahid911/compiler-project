@@ -1,0 +1,7 @@
+/* expect: adad target */
+adad asal() {
+    ashariya x;
+    x = 1.0;
+    x++;
+    wapas 0;
+}

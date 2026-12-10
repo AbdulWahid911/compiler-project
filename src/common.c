@@ -206,5 +206,6 @@ Node *node_new(Arena *a, NodeKind kind, SourceLoc loc) {
     n->kind = kind;
     n->loc = loc;
     n->type = NULL;
+    n->sym = NULL;
     return n;
 }

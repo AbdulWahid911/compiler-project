@@ -1,0 +1,7 @@
+/* expected: assignment is a statement */
+adad asal() {
+    adad a;
+    adad b;
+    a = b = 1;
+    wapas 0;
+}

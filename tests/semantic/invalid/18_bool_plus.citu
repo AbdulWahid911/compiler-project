@@ -1,0 +1,5 @@
+/* expect: numeric */
+adad asal() {
+    likho(sahi + 1, "\n");
+    wapas 0;
+}

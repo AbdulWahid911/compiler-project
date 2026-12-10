@@ -1,0 +1,5 @@
+/* expect: jari */
+adad asal() {
+    jari;
+    wapas 0;
+}

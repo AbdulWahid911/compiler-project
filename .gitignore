@@ -4,6 +4,7 @@
 *.asm
 out/
 build/
+citu.exe
 *.tokens
 *.ast.txt
 *.ast.typed.txt

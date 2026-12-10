@@ -258,8 +258,11 @@ All table keywords appear in at least one example. Hand-checked against the EBNF
 1. Illegal character (e.g. `@`, `` ` ``, single `&` / `|`)
 2. Unterminated string or character literal
 3. Unterminated block comment
-4. Malformed number (e.g. `1.` or `.5` — float **requires** digits on both sides of `.`)
+4. Malformed number (e.g. `1.` or `.5` — float **requires** digits on both sides of `.`; also `12abc` glued digit+ident)
 5. Empty or bad char escape (e.g. `'`, `'ab'`, `'\x'`)
+6. Integer literal outside 32-bit signed range
+
+**Binding (Phase 2):** lexical errors are reported to `DiagList` and scanning continues; **`TOK_ERROR` is never inserted into `TokenList`**.
 
 Keywords are case-sensitive. `asal` is lexed as `TOK_ASAL` and is valid **only** as the entry function name (enforced in Phase 3).
 
@@ -284,11 +287,17 @@ GlobalDecl    = ConstDecl
 TypeSpec      = "adad" | "ashariya" | "harf" | "mantiqi" | "khali" ;
               (* khali only legal as function return type *)
 
-ConstDecl     = "mustaqil" TypeSpec IDENT "=" Literal ";" ;
-              (* TypeSpec ≠ khali; Literal matches type *)
+ConstDecl     = "mustaqil" TypeSpec IDENT "=" GlobalInit ";" ;
+              (* TypeSpec ≠ khali; initializer required syntactically *)
 
-VarDecl       = TypeSpec IDENT [ "[" INT_LITERAL "]" ] [ "=" Expr ] ";" ;
-              (* array: no initializer list; TypeSpec ≠ khali; elem = adad|ashariya|harf|mantiqi *)
+VarDecl       = TypeSpec IDENT [ "[" INT_LITERAL "]" ] [ "=" GlobalInit ] ";" ;
+              (* globals: initializer is GlobalInit if present; array: no initializer;
+                 TypeSpec ≠ khali; elem = adad|ashariya|harf|mantiqi;
+                 array size INT_LITERAL must be > 0 *)
+
+GlobalInit    = [ "-" ] Literal ;
+              (* Phase 2 binding: one optional leading '-' on numeric literals only;
+                 sahi/ghalat/char may not be negated *)
 
 FuncDecl      = TypeSpec ( IDENT | "asal" ) "(" [ ParamList ] ")" Block ;
 ParamList     = Param { "," Param } ;
@@ -312,7 +321,8 @@ Stmt          = LocalDecl
               | Block ;
 
 LocalDecl     = [ "mustaqil" ] TypeSpec IDENT [ "[" INT_LITERAL "]" ] [ "=" Expr ] ";" ;
-              (* same restrictions as globals; local mustaqil needs initializer *)
+              (* locals may use a full Expr initializer; local mustaqil needs initializer;
+                 arrays: positive INT_LITERAL size, no initializer *)
 
 AssignStmt    = LValue AssignOp Expr ";" ;
 AssignOp      = "=" | "+=" | "-=" | "*=" | "/=" ;
@@ -426,6 +436,10 @@ with the optional `magar` greedily attached to the innermost `agar` that lacks o
 - `likho` args: string literal, or expr of type adad / ashariya / harf / mantiqi (`mantiqi` prints as `1`/`0`).
 - `parho` target: modifiable variable or array element of type adad / ashariya / harf only.
 - `asal` keyword may not be used as an ordinary identifier.
+- Calling `asal` from user code is an error (Phase 3).
+- `asal` with a non-`adad asal()` signature is an error at its declaration.
+
+**Phase 3 binding — typed AST / conversions:** Implicit conversions are **not** inserted as AST nodes. Each expression node stores its result `Type*`; Phase 4 compares operand types and emits `itof` when needed. `Node.sym` links identifiers/calls/decls to their `Symbol*` after analysis.
 
 ---
 
@@ -653,7 +667,7 @@ const char *token_type_name(TokenType t);
 
 ### 3.3 AST — `include/ast.h`
 
-**Phase 2** builds the tree; **Phase 3** fills `Type *type`; later phases walk it.
+**Phase 2** builds the tree; **Phase 3** fills `Type *type` and `Symbol *sym` (on decls/idents/calls); later phases walk it. Implicit conversions are not reified as AST nodes (see §2.5 Phase 3 binding).
 
 **Tree shape (program):**
 

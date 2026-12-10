@@ -16,11 +16,17 @@ if errorlevel 1 goto :fail
 if errorlevel 1 goto :fail
 %CC% %CFLAGS% -c src/ast_print.c -o build/ast_print.o
 if errorlevel 1 goto :fail
+%CC% %CFLAGS% -c src/types.c -o build/types.o
+if errorlevel 1 goto :fail
+%CC% %CFLAGS% -c src/symtab.c -o build/symtab.o
+if errorlevel 1 goto :fail
+%CC% %CFLAGS% -c src/semantic.c -o build/semantic.o
+if errorlevel 1 goto :fail
 %CC% %CFLAGS% -c src/main.c -o build/main.o
 if errorlevel 1 goto :fail
 
 echo [Citu] Linking citu.exe...
-%CC% %CFLAGS% -o citu.exe build/common.o build/lexer.o build/parser.o build/ast_print.o build/main.o
+%CC% %CFLAGS% -o citu.exe build/common.o build/lexer.o build/parser.o build/ast_print.o build/types.o build/symtab.o build/semantic.o build/main.o
 if errorlevel 1 goto :fail
 
 echo [Citu] Build OK: citu.exe

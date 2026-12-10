@@ -1,0 +1,9 @@
+/* recursion */
+adad sumto(adad n) {
+    agar (n <= 0) { wapas 0; }
+    magar { wapas n + sumto(n - 1); }
+}
+adad asal() {
+    likho(sumto(4), "\n");
+    wapas 0;
+}

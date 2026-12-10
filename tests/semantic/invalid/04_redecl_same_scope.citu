@@ -1,0 +1,6 @@
+/* expect: redeclaration */
+adad asal() {
+    adad x;
+    adad x;
+    wapas 0;
+}

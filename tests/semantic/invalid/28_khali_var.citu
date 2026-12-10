@@ -1,0 +1,5 @@
+/* expect: khali */
+adad asal() {
+    khali x;
+    wapas 0;
+}

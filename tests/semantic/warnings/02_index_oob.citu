@@ -1,0 +1,6 @@
+/* expect warning: out of bounds */
+adad a[3];
+adad asal() {
+    likho(a[5], "\n");
+    wapas 0;
+}

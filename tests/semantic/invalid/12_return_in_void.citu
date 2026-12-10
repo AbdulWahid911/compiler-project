@@ -1,0 +1,8 @@
+/* expect: khali function cannot return */
+khali f() {
+    wapas 1;
+}
+adad asal() {
+    f();
+    wapas 0;
+}

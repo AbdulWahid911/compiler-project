@@ -1,0 +1,5 @@
+/* expected: illegal character */
+adad asal() {
+    adad x@;
+    wapas 0;
+}

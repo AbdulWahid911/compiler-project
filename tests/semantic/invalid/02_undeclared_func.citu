@@ -1,0 +1,5 @@
+/* expect: undeclared function */
+adad asal() {
+    foo();
+    wapas 0;
+}

@@ -1,0 +1,10 @@
+/* globals used from functions */
+adad g;
+adad getg() {
+    wapas g;
+}
+adad asal() {
+    g = 7;
+    likho(getg(), "\n");
+    wapas 0;
+}

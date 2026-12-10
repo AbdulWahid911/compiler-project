@@ -1,0 +1,7 @@
+/* expect: missing return value */
+adad f() {
+    wapas;
+}
+adad asal() {
+    wapas f();
+}

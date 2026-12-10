@@ -1,0 +1,5 @@
+/* expected: expected ';' */
+adad asal() {
+    adad x
+    wapas 0;
+}

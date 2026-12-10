@@ -1,0 +1,5 @@
+/* expect: roko */
+adad asal() {
+    roko;
+    wapas 0;
+}

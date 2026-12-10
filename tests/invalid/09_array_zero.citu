@@ -1,0 +1,5 @@
+/* expected: array size must be positive */
+adad asal() {
+    adad a[0];
+    wapas 0;
+}

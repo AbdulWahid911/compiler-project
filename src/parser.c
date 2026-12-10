@@ -262,13 +262,22 @@ static Node *parse_unary(Parser *p) {
         n->as.unary.operand = operand;
         return n;
     }
-    /* ++/-- are not allowed in expressions */
+    /* ++/-- are not allowed in expressions (prefix). */
     if (check(p, TOK_PLUSPLUS) || check(p, TOK_MINUSMINUS)) {
         error_at(p, peek(p), "'++'/'--' not allowed inside expressions");
         synchronize(p);
         return NULL;
     }
-    return parse_primary(p);
+    {
+        Node *n = parse_primary(p);
+        /* Postfix ++/-- inside a larger expression is also illegal. */
+        if (check(p, TOK_PLUSPLUS) || check(p, TOK_MINUSMINUS)) {
+            error_at(p, peek(p), "'++'/'--' not allowed inside expressions");
+            advance(p); /* consume so rest of expression/statement can parse */
+            p->panic_mode = 0;
+        }
+        return n;
+    }
 }
 
 static Node *parse_multiplicative(Parser *p) {
@@ -360,7 +369,12 @@ static Node *parse_expression(Parser *p) {
     Node *e = parse_or(p);
     if (is_assign_op(peek(p)->type)) {
         error_at(p, peek(p), "assignment is a statement, not an expression");
-        synchronize(p);
+        /* Consume illegal assignments so the enclosing statement can take ';'. */
+        while (is_assign_op(peek(p)->type)) {
+            advance(p);
+            (void)parse_or(p);
+        }
+        p->panic_mode = 0;
     }
     return e;
 }

@@ -1,0 +1,7 @@
+/* expect: mantiqi */
+adad asal() {
+    adad x;
+    x = 1;
+    agar (!x) { wapas 0; }
+    wapas 0;
+}

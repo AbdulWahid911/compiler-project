@@ -1,0 +1,9 @@
+/* global array and mustaqil with negative literal */
+mustaqil adad NEG = -5;
+adad buf[4];
+
+adad asal() {
+    buf[0] = NEG;
+    likho(buf[0], "\n");
+    wapas 0;
+}

@@ -1,0 +1,7 @@
+/* expect: parho target */
+adad asal() {
+    mantiqi b;
+    b = sahi;
+    parho(b);
+    wapas 0;
+}

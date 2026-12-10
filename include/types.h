@@ -25,15 +25,26 @@ struct Type {
     int param_count;     /* TY_FUNC: arity */
 };
 
+/* Singletons (Arena* ignored for primitives; kept for call-site compatibility). */
 Type *type_int(Arena *a);
 Type *type_float(Arena *a);
 Type *type_char(Arena *a);
 Type *type_bool(Arena *a);
 Type *type_void(Arena *a);
 Type *type_error(Arena *a);
+
 Type *type_array(Arena *a, Type *elem, int len);
 Type *type_func(Arena *a, Type *ret, Type **params, int nparams);
+
+Type *type_from_kind(Arena *a, TypeKind k);
+
 int   type_equal(const Type *a, const Type *b);
+int   can_assign(const Type *to, const Type *from);
+int   type_is_numeric(const Type *t);
+int   type_is_error(const Type *t);
+
+/* Rotating static buffers — valid until a few more calls. */
+const char *type_to_string(const Type *t);
 const char *type_kind_name(TypeKind k);
 
 #endif /* CITU_TYPES_H */

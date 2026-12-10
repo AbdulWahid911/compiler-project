@@ -1,0 +1,8 @@
+/* expected: ++ not allowed inside expressions */
+adad asal() {
+    adad x;
+    adad y;
+    x = 0;
+    y = x++ + 1;
+    wapas 0;
+}

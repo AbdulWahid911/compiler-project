@@ -1,0 +1,5 @@
+/* expected: mustaqil declaration requires an initializer */
+mustaqil adad x;
+adad asal() {
+    wapas 0;
+}

@@ -5,6 +5,8 @@
 #include "token.h"
 #include "types.h"
 
+typedef struct Symbol Symbol; /* from symtab.h — filled in Phase 3 */
+
 typedef enum NodeKind {
     ND_PROGRAM,
     ND_FUNC_DECL,
@@ -36,7 +38,8 @@ typedef struct Node Node;
 struct Node {
     NodeKind kind;
     SourceLoc loc;
-    Type *type;   /* filled in Phase 3; NULL until then */
+    Type *type;     /* filled in Phase 3; NULL until then */
+    Symbol *sym;    /* filled in Phase 3 for decls / idents / calls; NULL until then */
 
     union {
         struct {                  /* ND_PROGRAM */

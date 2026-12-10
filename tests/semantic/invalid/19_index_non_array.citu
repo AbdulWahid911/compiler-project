@@ -1,0 +1,7 @@
+/* expect: not an array */
+adad asal() {
+    adad x;
+    x = 1;
+    likho(x[0], "\n");
+    wapas 0;
+}

@@ -1,0 +1,5 @@
+/* expect: undeclared identifier */
+adad asal() {
+    likho(x, "\n");
+    wapas 0;
+}

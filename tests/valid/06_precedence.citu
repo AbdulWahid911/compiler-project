@@ -1,0 +1,9 @@
+/* operator precedence chain */
+adad asal() {
+    adad a;
+    mantiqi b;
+    a = 1 + 2 * 3 - 4 / 2;
+    b = a > 0 && a < 100 || !ghalat;
+    likho(a, "\n");
+    wapas 0;
+}

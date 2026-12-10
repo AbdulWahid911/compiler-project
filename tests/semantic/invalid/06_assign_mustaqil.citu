@@ -1,0 +1,6 @@
+/* expect: mustaqil */
+mustaqil adad C = 1;
+adad asal() {
+    C = 2;
+    wapas 0;
+}

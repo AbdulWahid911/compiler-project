@@ -1,0 +1,11 @@
+/* nested agar/magar — magar binds to nearest agar */
+adad asal() {
+    adad x;
+    x = 1;
+    agar (x > 0)
+        agar (x > 10)
+            likho("big\n");
+        magar
+            likho("small\n");
+    wapas 0;
+}

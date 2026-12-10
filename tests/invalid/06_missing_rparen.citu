@@ -1,0 +1,7 @@
+/* expected: expected ')' */
+adad asal() {
+    agar (1 > 0 {
+        wapas 0;
+    }
+    wapas 0;
+}
