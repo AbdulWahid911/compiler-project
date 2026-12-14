@@ -1,0 +1,12 @@
+adad asal() {
+    adad n;
+    ashariya f;
+    harf c;
+    adad a[1];
+    parho(n);
+    parho(f);
+    parho(c);
+    parho(a[0]);
+    likho(n, " ", f, " ", c, " ", a[0], "\n");
+    wapas 0;
+}

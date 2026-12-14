@@ -1,0 +1,32 @@
+adad a[10];
+
+adad asal() {
+    adad n;
+    adad i;
+    adad sum;
+    adad maxv;
+    likho("Enter n (1-10): ");
+    parho(n);
+    dohrao (i = 0; i < n; i++) {
+        likho("a[", i, "] = ");
+        parho(a[i]);
+    }
+    sum = 0;
+    maxv = a[0];
+    i = 0;
+    jabtak (i < n) {
+        sum = sum + a[i];
+        agar (a[i] > maxv) { maxv = a[i]; }
+        i++;
+    }
+    i = 0;
+    karo {
+        agar (a[i] < 0) { i++; jari; }
+        likho("pos ", a[i], "\n");
+        i++;
+        agar (i >= n) { roko; }
+    } jabtak (i < n);
+    likho("sum = ", sum, "\n");
+    likho("max = ", maxv, "\n");
+    wapas 0;
+}

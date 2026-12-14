@@ -1,0 +1,17 @@
+/* copy of examples/01 for run suite */
+mustaqil adad MAX_N = 10;
+
+adad factorial(adad n) {
+    agar (n <= 1) { wapas 1; }
+    magar { wapas n * factorial(n - 1); }
+}
+
+adad asal() {
+    adad n;
+    n = 5;
+    likho("Hello Citu!\n");
+    likho("factorial(", n, ") = ", factorial(n), "\n");
+    agar (n > MAX_N) { likho("n too large\n"); }
+    magar { likho("done\n"); }
+    wapas 0;
+}

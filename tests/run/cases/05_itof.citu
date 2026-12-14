@@ -1,0 +1,8 @@
+adad asal() {
+    adad i;
+    ashariya f;
+    i = 3;
+    f = i + 0.25;
+    likho(f, "\n");
+    wapas 0;
+}

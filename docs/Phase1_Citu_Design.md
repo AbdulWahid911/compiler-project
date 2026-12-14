@@ -1154,18 +1154,15 @@ Pipeline with `-O2`: TAC → opt1 → (Optimizer 1 → Optimizer 2)× until stab
 
 ---
 
-### 3.8 Codegen / backend notes (Phase 6)
+### 3.8 Codegen / backend (`src/backend_x64.c`)
 
-- **Var → stack slot map:** `Symbol.stack_offset` relative to `rbp` (negative for locals).
-- **Label table:** `Ln` → NASM label `L_n`.
-- **`.data`:** `strK db "...",0` and `dq` for float literals.
-- **Win64 frame:**
-  - `push rbp` / `mov rbp, rsp`
-  - shadow space: 32 bytes above return address for callee
-  - keep `rsp` 16-byte aligned before `call`
-  - integer/pointer args: `rcx`, `rdx`, `r8`, `r9`
-  - float args: `xmm0`–`xmm3`
-  - `asal` is emitted as NASM `main` (C runtime entry)
+- **Slots:** every local, param and temp is an 8-byte stack slot at `[rbp - off]`. Arrays use contiguous element sizes (adad/mantiqi 4, ashariya 8, harf 1) with index 0 at the low address of the block.
+- **No register allocator:** each TAC op loads into `eax`/`ecx` or `xmm0`/`xmm1`, computes, stores back.
+- **Names:** `asal` → `main`; other functions → `citu_<name>`; globals → `g_<name>`; labels → `<asmname>_L<n>`.
+- **`.data`:** string bytes as numeric `db`, float literals as `dq` with scientific form (so NASM does not treat `2` as an integer bit pattern), printf/scanf format strings.
+- **Win64 frame:** `push rbp; mov rbp, rsp; sub rsp, N` with `N` multiple of 16. Includes locals + at least 32 bytes shadow for outgoing calls. 5th+ incoming args at `[rbp+48]`, `[rbp+56]`, …
+- **Calls:** buffer `param` ops; on `call`, place args in `rcx/rdx/r8/r9` or `xmm0..xmm3` by position, extras at `[rsp+32+]`. Float `printf` duplicates the value into `xmm1` and `rdx`.
+- **`fneg`:** `0.0 - x` via `subsd`. Float compares use `ucomisd`; `feq`/`fne` also check the parity flag (NaN only partly handled).
 
 ---
 
@@ -1184,7 +1181,7 @@ Already covered in `common.h`: `Diagnostic`, `DiagList`, `DIAG_MAX_ERRORS = 20`,
 | 3 Semantic | AST | `.sym.txt`, `.ast.typed.txt` | `Type`, `SymbolTable` | `src/semantic.c` |
 | 4 TAC gen + opt1 | typed AST | `.tac`, `.opt1.tac` | `TacProgram`, `OptStats` | `src/codegen.c`, `src/opt1.c` |
 | 5 Optimize | TAC | `.opt2.tac`, `.opt.report.txt` | `Cfg`, `BasicBlock`, `OptReport` | `src/cfg.c`, `src/opt2.c`, `src/opt_report.c` |
-| 6 Backend | TAC | `.asm`, `.obj`, `.exe` | slot map, label/data tables | `src/backend_x64.c` |
+| 6 Backend | TAC | `.asm` → `.obj` → `.exe` | stack slots, float/string pools | `src/backend_x64.c`, `main.c` |
 
 ---
 
@@ -1476,7 +1473,30 @@ citu.exe <file.citu> [--emit-tokens] [--emit-ast] [--emit-sym] [--emit-typed-ast
 | `--emit-report` | write `.opt.report.txt` (includes CFG) |
 | `-O1` | opt1 + stats line |
 | `-O2` | opt1+opt2 + `opt2: N -> M instructions` |
-| `--emit-asm` / `-o` | not implemented yet (Phase 6) |
+| `--emit-asm` | write `out/<base>.asm` |
+| `--build` / `-o exe` | nasm + gcc link → exe (`OK: built …`) |
+| `--keep-temps` | keep `.obj` |
+
+### 4.5 Assembly sketch — `factorial`
+
+```
+citu_factorial:
+    push rbp
+    mov rbp, rsp
+    sub rsp, 80
+    mov [rbp - 8], ecx        ; n
+    ; … cmp / je / imul / call citu_factorial …
+    mov rsp, rbp
+    pop rbp
+    ret
+```
+
+**Build commands:**
+```
+citu.exe prog.citu --emit-asm
+citu.exe prog.citu --build
+citu.exe prog.citu --build -O2 -o out\prog.exe
+```
 
 ---
 

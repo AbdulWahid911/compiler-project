@@ -1,0 +1,11 @@
+adad mix(adad a, ashariya b, adad c, adad d, ashariya e, adad f) {
+    likho(a, " ", b, " ", c, " ", d, " ", e, " ", f, "\n");
+    wapas a + c + d + f;
+}
+
+adad asal() {
+    adad r;
+    r = mix(1, 2.5, 3, 4, 5.5, 6);
+    likho(r, "\n");
+    wapas 0;
+}

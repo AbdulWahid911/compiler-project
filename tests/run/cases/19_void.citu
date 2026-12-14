@@ -1,0 +1,8 @@
+khali say() {
+    likho("void\n");
+}
+
+adad asal() {
+    say();
+    wapas 0;
+}

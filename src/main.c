@@ -1,5 +1,6 @@
 #include "ast.h"
 #include "ast_print.h"
+#include "backend_x64.h"
 #include "codegen.h"
 #include "common.h"
 #include "ir.h"
@@ -26,7 +27,8 @@ static void usage(const char *argv0) {
     fprintf(stderr,
             "Usage: %s <file.citu> [--emit-tokens] [--emit-ast] "
             "[--emit-sym] [--emit-typed-ast] [--emit-tac] [--emit-opt1] "
-            "[--emit-opt2] [--emit-report] [-O1] [-O2] [--out-dir <dir>]\n",
+            "[--emit-opt2] [--emit-report] [--emit-asm] [--build] "
+            "[-o <exe>] [-O1] [-O2] [--keep-temps] [--out-dir <dir>]\n",
             argv0);
 }
 
@@ -89,11 +91,53 @@ static int count_instrs(const TacProgram *prog) {
     return n;
 }
 
+static int run_cmd(const char *cmd) {
+    int rc;
+    printf("%s\n", cmd);
+    fflush(stdout);
+    rc = system(cmd);
+    return rc;
+}
+
+static int assemble_and_link(const char *asm_path, const char *obj_path,
+                             const char *exe_path, int keep_temps) {
+    char cmd[1024];
+    int rc;
+
+    snprintf(cmd, sizeof(cmd), "nasm -f win64 \"%s\" -o \"%s\"",
+             asm_path, obj_path);
+    rc = run_cmd(cmd);
+    if (rc != 0) {
+        fprintf(stderr,
+                "error: nasm failed (exit %d). "
+                "If nasm is missing, install it and add it to PATH.\n", rc);
+        return 1;
+    }
+
+    snprintf(cmd, sizeof(cmd), "gcc \"%s\" -o \"%s\"", obj_path, exe_path);
+    rc = run_cmd(cmd);
+    if (rc != 0) {
+        fprintf(stderr,
+                "error: gcc link failed (exit %d). "
+                "If gcc is missing, install MinGW-w64 and add it to PATH.\n",
+                rc);
+        return 1;
+    }
+
+    if (!keep_temps)
+        remove(obj_path);
+
+    printf("OK: built %s\n", exe_path);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     const char *input = NULL;
     const char *out_dir = "out";
+    const char *exe_out = NULL;
     int emit_tokens = 0, emit_ast = 0, emit_sym = 0, emit_typed = 0;
     int emit_tac = 0, emit_opt1 = 0, emit_opt2 = 0, emit_report = 0;
+    int emit_asm = 0, do_build = 0, keep_temps = 0;
     int do_opt1 = 0, do_opt2 = 0, flag_o1 = 0, flag_o2 = 0;
     int i, read_err = 0, errors, warnings;
     char *source;
@@ -105,9 +149,10 @@ int main(int argc, char **argv) {
     OptStats stats1;
     OptReport report;
     Node *ast = NULL;
-    char base[256], path_buf[512];
+    char base[256], path_buf[512], asm_path[512], obj_path[512], exe_path[512];
     int any_emit;
     int instr_orig = 0;
+    int build_rc = 0;
 
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--emit-tokens") == 0) emit_tokens = 1;
@@ -126,6 +171,18 @@ int main(int argc, char **argv) {
             emit_report = 1;
             do_opt2 = 1;
             do_opt1 = 1;
+        } else if (strcmp(argv[i], "--emit-asm") == 0) {
+            emit_asm = 1;
+        } else if (strcmp(argv[i], "--build") == 0) {
+            do_build = 1;
+            emit_asm = 1;
+        } else if (strcmp(argv[i], "--keep-temps") == 0) {
+            keep_temps = 1;
+        } else if (strcmp(argv[i], "-o") == 0) {
+            if (i + 1 >= argc) { usage(argv[0]); return 2; }
+            exe_out = argv[++i];
+            do_build = 1;
+            emit_asm = 1;
         } else if (strcmp(argv[i], "-O1") == 0) {
             do_opt1 = 1;
             flag_o1 = 1;
@@ -136,10 +193,6 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--out-dir") == 0) {
             if (i + 1 >= argc) { usage(argv[0]); return 2; }
             out_dir = argv[++i];
-        } else if (strcmp(argv[i], "-o") == 0 ||
-                   strcmp(argv[i], "--emit-asm") == 0) {
-            fprintf(stderr, "error: flag '%s' is not implemented yet\n", argv[i]);
-            return 2;
         } else if (argv[i][0] == '-') {
             fprintf(stderr, "error: unknown flag '%s'\n", argv[i]);
             usage(argv[0]);
@@ -267,11 +320,6 @@ int main(int argc, char **argv) {
         }
 
         if (do_opt2) {
-            if (!do_opt1) {
-                /* should not happen; -O2 always sets do_opt1 */
-                opt1_run(&tac, &stats1);
-                report.instr_after_opt1 = count_instrs(&tac);
-            }
             opt2_run(&tac, &report);
             if (flag_o2)
                 printf("opt2: %d -> %d instructions\n",
@@ -296,6 +344,28 @@ int main(int argc, char **argv) {
             opt_report_write(&report, f);
             fclose(f);
         }
+
+        if (emit_asm || do_build) {
+            FILE *f;
+            snprintf(asm_path, sizeof(asm_path), "%s/%s.asm", out_dir, base);
+            f = fopen(asm_path, "w");
+            if (!f) {
+                fprintf(stderr, "error: cannot write '%s'\n", asm_path);
+                return 2;
+            }
+            backend_generate(&tac, f);
+            fclose(f);
+        }
+
+        if (do_build) {
+            snprintf(obj_path, sizeof(obj_path), "%s/%s.obj", out_dir, base);
+            if (exe_out)
+                snprintf(exe_path, sizeof(exe_path), "%s", exe_out);
+            else
+                snprintf(exe_path, sizeof(exe_path), "%s/%s.exe", out_dir, base);
+            build_rc = assemble_and_link(asm_path, obj_path, exe_path,
+                                         keep_temps);
+        }
     }
 
     if (errors > 0) {
@@ -307,7 +377,8 @@ int main(int argc, char **argv) {
     }
 
     any_emit = emit_tokens || emit_ast || emit_sym || emit_typed ||
-               emit_tac || emit_opt1 || emit_opt2 || emit_report;
+               emit_tac || emit_opt1 || emit_opt2 || emit_report ||
+               emit_asm || do_build;
     if (!any_emit) {
         if (warnings > 0)
             printf("OK: %s compiled to TAC (%d warning(s))\n", input, warnings);
@@ -321,5 +392,5 @@ int main(int argc, char **argv) {
     tac_program_free(&tac);
     opt_report_free(&report);
     arena_free_all(&arena);
-    return 0;
+    return build_rc ? 1 : 0;
 }

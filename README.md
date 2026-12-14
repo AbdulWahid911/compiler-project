@@ -9,9 +9,9 @@ Simple multi-phase compiler for **Citu** (C-like language with Roman Urdu keywor
 - [x] Phase 3 — Semantic analysis
 - [x] Phase 4 — TAC codegen + slight opt1 cleanup
 - [x] Phase 5 — Optimizer (opt2: copy/const prop, CSE, liveness, DCE)
-- [ ] Phase 6 — x86-64 backend
+- [x] Phase 6 — Windows executable output (NASM x86-64 + MinGW link)
 
-## Build
+## Build the compiler
 
 ```bat
 build.bat
@@ -19,28 +19,31 @@ REM or:
 mingw32-make
 ```
 
-## CLI
+Needs `gcc` (MinGW-w64) and `nasm` on `PATH`.
+
+## How to compile a Citu program
 
 ```bat
-citu.exe prog.citu
-citu.exe prog.citu --emit-tac --emit-opt1 --emit-opt2 --emit-report -O2
+citu.exe examples\01_hello_factorial.citu --build
+citu.exe examples\01_hello_factorial.citu --build -O2 -o out\fact.exe
+out\01_hello_factorial.exe
 ```
 
-| Flag | Output under `out/` |
-|------|---------------------|
-| `--emit-tokens` | `<base>.tokens` |
-| `--emit-ast` | `<base>.ast.txt` |
-| `--emit-sym` | `<base>.sym.txt` |
-| `--emit-typed-ast` | `<base>.ast.typed.txt` |
-| `--emit-tac` | `<base>.tac` |
-| `--emit-opt1` | `<base>.opt1.tac` |
-| `--emit-opt2` | `<base>.opt2.tac` |
-| `--emit-report` | `<base>.opt.report.txt` |
-| `-O1` | run opt1 + short stats line |
-| `-O2` | run opt1 then opt2 + `opt2: N -> M` line |
-| `--out-dir DIR` | output folder (default `out`) |
+1. `citu.exe` emits NASM (`out\<base>.asm`)
+2. `nasm -f win64` makes an object
+3. `gcc` links with the C runtime (`printf` / `scanf`) into an `.exe`
 
-Exit codes: `0` ok, `1` errors, `2` bad usage.
+## CLI
+
+| Flag | Meaning |
+|------|---------|
+| `--emit-tac` / `--emit-opt1` / `--emit-opt2` | write TAC files |
+| `--emit-asm` | write `.asm` only |
+| `--build` | asm + obj + exe |
+| `-o path.exe` | exe path (implies `--build`) |
+| `-O1` / `-O2` | optimize before backend |
+| `--keep-temps` | keep `.obj` |
+| `--out-dir DIR` | output folder (default `out`) |
 
 ## Tests
 

@@ -1,0 +1,7 @@
+adad asal() {
+    adad x;
+    x = 2;
+    agar (x > 0) { likho("pos\n"); }
+    magar { likho("neg\n"); }
+    wapas 0;
+}

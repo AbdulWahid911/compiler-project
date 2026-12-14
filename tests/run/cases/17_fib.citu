@@ -1,0 +1,9 @@
+adad fib(adad n) {
+    agar (n <= 1) { wapas n; }
+    wapas fib(n - 1) + fib(n - 2);
+}
+
+adad asal() {
+    likho(fib(7), "\n");
+    wapas 0;
+}

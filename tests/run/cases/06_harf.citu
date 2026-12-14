@@ -1,0 +1,6 @@
+adad asal() {
+    harf c;
+    c = 'B';
+    likho(c, " ", c + 1, "\n");
+    wapas 0;
+}

@@ -1,0 +1,6 @@
+adad asal() {
+    adad a;
+    a = 10 + 3 * 2 - 4;
+    likho(a, " ", 17 / 3, " ", 17 % 3, "\n");
+    wapas 0;
+}

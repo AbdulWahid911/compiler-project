@@ -1,4 +1,4 @@
-# Citu Compiler — Phase 5 (TAC + opt1 + opt2)
+# Citu Compiler — Phase 6 (TAC + opt + x86-64 backend)
 
 CC      = gcc
 CFLAGS  = -std=c11 -Wall -Wextra -Wpedantic -Iinclude
@@ -7,7 +7,7 @@ LDFLAGS =
 SRCS = src/common.c src/lexer.c src/parser.c src/ast_print.c \
        src/types.c src/symtab.c src/semantic.c \
        src/ir.c src/codegen.c src/tac_print.c src/opt1.c \
-       src/cfg.c src/opt2.c src/opt_report.c src/main.c
+       src/cfg.c src/opt2.c src/opt_report.c src/backend_x64.c src/main.c
 OBJS = $(SRCS:src/%.c=build/%.o)
 TARGET = citu.exe
 
@@ -44,3 +44,4 @@ check-headers:
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/ast_print.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/semantic.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/codegen.h
+	$(CC) $(CFLAGS) -fsyntax-only -x c include/backend_x64.h

@@ -1,0 +1,9 @@
+adad asal() {
+    adad i;
+    i = 0;
+    dohrao (; i < 3; i++) {
+        likho(i, " ");
+    }
+    likho("\n");
+    wapas 0;
+}

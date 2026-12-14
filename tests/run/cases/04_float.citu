@@ -1,0 +1,8 @@
+adad asal() {
+    ashariya x;
+    ashariya y;
+    x = 1.5;
+    y = 2.5;
+    likho(x + y, " ", x * y, "\n");
+    wapas 0;
+}

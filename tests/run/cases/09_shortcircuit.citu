@@ -1,0 +1,10 @@
+mantiqi side() {
+    likho("SIDE\n");
+    wapas sahi;
+}
+
+adad asal() {
+    agar (ghalat && side()) { likho("bad\n"); }
+    agar (sahi || side()) { likho("ok\n"); }
+    wapas 0;
+}

@@ -1,0 +1,4 @@
+adad asal() {
+    likho("hello\n");
+    wapas 0;
+}

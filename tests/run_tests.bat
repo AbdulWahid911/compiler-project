@@ -18,6 +18,7 @@ call :run_semantic_warnings
 call :run_tac_tests
 call :run_opt1_tests
 call :run_opt2_tests
+call :run_exec_tests
 
 echo.
 echo Results: !PASS! passed, !FAIL! failed
@@ -162,5 +163,58 @@ for %%F in (opt2\cases\*.citu) do (
       set /a FAIL=!FAIL!+1
     )
   )
+)
+exit /b 0
+
+:run_exec_tests
+echo.
+echo === RUN (build and execute, no-opt / -O1 / -O2) ===
+if not exist run\out mkdir run\out
+for %%F in (run\cases\*.citu) do (
+  call :run_one_opt "%%F" noopt
+  call :run_one_opt "%%F" O1 -O1
+  call :run_one_opt "%%F" O2 -O2
+)
+exit /b 0
+
+:run_one_opt
+set "SRC=%~1"
+set "OLABEL=%~2"
+set "OFLAG=%~3"
+for %%S in ("!SRC!") do set "BASE=%%~nS"
+set "EXEOUT=run\out\!BASE!_!OLABEL!.exe"
+if "!OFLAG!"=="" (
+  "%EXE%" "!SRC!" --build -o "!EXEOUT!" --out-dir run\out >nul 2>&1
+) else (
+  "%EXE%" "!SRC!" --build !OFLAG! -o "!EXEOUT!" --out-dir run\out >nul 2>&1
+)
+set EC=!ERRORLEVEL!
+if not !EC! EQU 0 (
+  echo FAIL  !SRC! !OLABEL! ^(build exit !EC!^)
+  set /a FAIL=!FAIL!+1
+  exit /b 0
+)
+set "OUTFILE=run\out\!BASE!_!OLABEL!.stdout"
+if exist "run\expected\!BASE!.in" (
+  type "run\expected\!BASE!.in" | "!EXEOUT!" > "!OUTFILE!" 2>nul
+  set REC=!ERRORLEVEL!
+) else (
+  "!EXEOUT!" > "!OUTFILE!" 2>nul
+  set REC=!ERRORLEVEL!
+)
+set OK=1
+if exist "run\expected\!BASE!.ec" (
+  set /p WANT_EC=<"run\expected\!BASE!.ec"
+  if not "!REC!"=="!WANT_EC!" set OK=0
+)
+fc /b "!OUTFILE!" "run\expected\!BASE!.out" >nul 2>&1
+if not !ERRORLEVEL! EQU 0 set OK=0
+if !OK! EQU 1 (
+  echo PASS  !SRC! !OLABEL!
+  set /a PASS=!PASS!+1
+) else (
+  echo FAIL  !SRC! !OLABEL! ^(stdout/exit mismatch^)
+  type "!OUTFILE!"
+  set /a FAIL=!FAIL!+1
 )
 exit /b 0
