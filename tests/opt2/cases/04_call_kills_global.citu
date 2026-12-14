@@ -1,0 +1,14 @@
+adad g;
+
+khali bump() {
+    g = g + 1;
+}
+
+adad asal() {
+    adad x;
+    g = 2;
+    x = g;
+    bump();
+    likho(x, g, "\n");
+    wapas 0;
+}

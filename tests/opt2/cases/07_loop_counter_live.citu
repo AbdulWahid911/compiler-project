@@ -1,0 +1,12 @@
+adad asal() {
+    adad i;
+    adad s;
+    s = 0;
+    i = 0;
+    jabtak (i < 3) {
+        s = s + i;
+        i++;
+    }
+    likho(s, "\n");
+    wapas 0;
+}

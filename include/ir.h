@@ -97,12 +97,16 @@ typedef struct TacProgram {
     int next_label;
 } TacProgram;
 
+#define BB_MAX_PRED 64
+
 typedef struct BasicBlock {
     int id;
     int first_idx;
     int last_idx;
     int succ[2];
     int succ_count;
+    int pred[BB_MAX_PRED];
+    int pred_count;
 } BasicBlock;
 
 void tac_program_init(TacProgram *p);

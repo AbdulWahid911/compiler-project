@@ -1,0 +1,10 @@
+adad asal() {
+    adad a;
+    adad b;
+    adad junk;
+    parho(b);
+    a = 10;
+    junk = a / b;
+    likho(a, "\n");
+    wapas 0;
+}

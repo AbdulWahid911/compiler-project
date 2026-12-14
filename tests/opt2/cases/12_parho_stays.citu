@@ -1,0 +1,6 @@
+adad asal() {
+    adad x;
+    parho(x);
+    likho(x, "\n");
+    wapas 0;
+}

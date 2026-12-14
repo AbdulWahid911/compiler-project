@@ -5,6 +5,7 @@
 #include "ir.h"
 #include "lexer.h"
 #include "opt1.h"
+#include "opt2.h"
 #include "parser.h"
 #include "semantic.h"
 #include "symtab.h"
@@ -25,7 +26,7 @@ static void usage(const char *argv0) {
     fprintf(stderr,
             "Usage: %s <file.citu> [--emit-tokens] [--emit-ast] "
             "[--emit-sym] [--emit-typed-ast] [--emit-tac] [--emit-opt1] "
-            "[-O1] [--out-dir <dir>]\n",
+            "[--emit-opt2] [--emit-report] [-O1] [-O2] [--out-dir <dir>]\n",
             argv0);
 }
 
@@ -81,11 +82,19 @@ static int diag_warning_count(const DiagList *list) {
     return n;
 }
 
+static int count_instrs(const TacProgram *prog) {
+    int i, n = 0;
+    for (i = 0; i < prog->func_count; i++)
+        n += prog->funcs[i].instr_count;
+    return n;
+}
+
 int main(int argc, char **argv) {
     const char *input = NULL;
     const char *out_dir = "out";
     int emit_tokens = 0, emit_ast = 0, emit_sym = 0, emit_typed = 0;
-    int emit_tac = 0, emit_opt1 = 0, do_opt1 = 0, flag_o1 = 0;
+    int emit_tac = 0, emit_opt1 = 0, emit_opt2 = 0, emit_report = 0;
+    int do_opt1 = 0, do_opt2 = 0, flag_o1 = 0, flag_o2 = 0;
     int i, read_err = 0, errors, warnings;
     char *source;
     Arena arena;
@@ -93,10 +102,12 @@ int main(int argc, char **argv) {
     TokenList tokens;
     SymbolTable symtab;
     TacProgram tac;
-    OptStats stats;
+    OptStats stats1;
+    OptReport report;
     Node *ast = NULL;
     char base[256], path_buf[512];
     int any_emit;
+    int instr_orig = 0;
 
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--emit-tokens") == 0) emit_tokens = 1;
@@ -107,14 +118,25 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--emit-opt1") == 0) {
             emit_opt1 = 1;
             do_opt1 = 1;
+        } else if (strcmp(argv[i], "--emit-opt2") == 0) {
+            emit_opt2 = 1;
+            do_opt2 = 1;
+            do_opt1 = 1;
+        } else if (strcmp(argv[i], "--emit-report") == 0) {
+            emit_report = 1;
+            do_opt2 = 1;
+            do_opt1 = 1;
         } else if (strcmp(argv[i], "-O1") == 0) {
             do_opt1 = 1;
             flag_o1 = 1;
+        } else if (strcmp(argv[i], "-O2") == 0) {
+            do_opt1 = 1;
+            do_opt2 = 1;
+            flag_o2 = 1;
         } else if (strcmp(argv[i], "--out-dir") == 0) {
             if (i + 1 >= argc) { usage(argv[0]); return 2; }
             out_dir = argv[++i];
-        } else if (strcmp(argv[i], "-O2") == 0 ||
-                   strcmp(argv[i], "-o") == 0 ||
+        } else if (strcmp(argv[i], "-o") == 0 ||
                    strcmp(argv[i], "--emit-asm") == 0) {
             fprintf(stderr, "error: flag '%s' is not implemented yet\n", argv[i]);
             return 2;
@@ -144,6 +166,7 @@ int main(int argc, char **argv) {
     token_list_init(&tokens);
     symtab_init(&symtab, &arena);
     tac_program_init(&tac);
+    opt_report_init(&report);
 
     lexer_tokenize(source, input, &arena, &tokens, &diags);
 
@@ -162,6 +185,14 @@ int main(int argc, char **argv) {
 
     ensure_dir(out_dir);
     basename_no_ext(input, base, sizeof(base));
+    {
+        const char *slash = strrchr(input, '/');
+        const char *bslash = strrchr(input, '\\');
+        const char *bn = input;
+        if (slash && slash + 1 > bn) bn = slash + 1;
+        if (bslash && bslash + 1 > bn) bn = bslash + 1;
+        snprintf(report.file, sizeof(report.file), "%s", bn);
+    }
 
     if (emit_tokens) {
         FILE *f;
@@ -197,7 +228,10 @@ int main(int argc, char **argv) {
             ast_write_typed_text(ast, f);
             fclose(f);
         }
-        /* write unoptimized TAC before opt1 mutates the program */
+
+        instr_orig = count_instrs(&tac);
+        report.instr_orig = instr_orig;
+
         if (emit_tac) {
             FILE *f;
             snprintf(path_buf, sizeof(path_buf), "%s/%s.tac", out_dir, base);
@@ -208,13 +242,18 @@ int main(int argc, char **argv) {
         }
 
         if (do_opt1) {
-            opt1_run(&tac, &stats);
-            if (flag_o1) {
+            opt1_run(&tac, &stats1);
+            report.instr_after_opt1 = count_instrs(&tac);
+            report.folded += stats1.folded;
+            report.algebra += stats1.algebra;
+            report.merged += stats1.merged;
+            report.jumps_removed += stats1.jumps_removed;
+            if (flag_o1 && !flag_o2) {
                 printf("opt1: folded %d, algebra %d, merged temps %d, "
                        "jumps removed %d, unreachable %d, labels removed %d\n",
-                       stats.folded, stats.algebra, stats.merged,
-                       stats.jumps_removed, stats.unreachable,
-                       stats.labels_removed);
+                       stats1.folded, stats1.algebra, stats1.merged,
+                       stats1.jumps_removed, stats1.unreachable,
+                       stats1.labels_removed);
             }
         }
 
@@ -226,17 +265,49 @@ int main(int argc, char **argv) {
             tac_write_opt1_text(&tac, f);
             fclose(f);
         }
+
+        if (do_opt2) {
+            if (!do_opt1) {
+                /* should not happen; -O2 always sets do_opt1 */
+                opt1_run(&tac, &stats1);
+                report.instr_after_opt1 = count_instrs(&tac);
+            }
+            opt2_run(&tac, &report);
+            if (flag_o2)
+                printf("opt2: %d -> %d instructions\n",
+                       report.instr_orig, report.instr_final);
+        }
+
+        if (emit_opt2) {
+            FILE *f;
+            snprintf(path_buf, sizeof(path_buf), "%s/%s.opt2.tac", out_dir, base);
+            f = fopen(path_buf, "w");
+            if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
+            tac_write_opt2_text(&tac, f);
+            fclose(f);
+        }
+
+        if (emit_report) {
+            FILE *f;
+            snprintf(path_buf, sizeof(path_buf), "%s/%s.opt.report.txt",
+                     out_dir, base);
+            f = fopen(path_buf, "w");
+            if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
+            opt_report_write(&report, f);
+            fclose(f);
+        }
     }
 
     if (errors > 0) {
         fprintf(stderr, "%d error(s)\n", errors);
         free(source); token_list_free(&tokens); diag_list_free(&diags);
-        tac_program_free(&tac); arena_free_all(&arena);
+        tac_program_free(&tac); opt_report_free(&report);
+        arena_free_all(&arena);
         return 1;
     }
 
     any_emit = emit_tokens || emit_ast || emit_sym || emit_typed ||
-               emit_tac || emit_opt1;
+               emit_tac || emit_opt1 || emit_opt2 || emit_report;
     if (!any_emit) {
         if (warnings > 0)
             printf("OK: %s compiled to TAC (%d warning(s))\n", input, warnings);
@@ -248,6 +319,7 @@ int main(int argc, char **argv) {
     token_list_free(&tokens);
     diag_list_free(&diags);
     tac_program_free(&tac);
+    opt_report_free(&report);
     arena_free_all(&arena);
     return 0;
 }

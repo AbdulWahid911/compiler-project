@@ -100,8 +100,3 @@ int tac_new_temp(TacProgram *p) {
 int tac_new_label(TacProgram *p) {
     return p->next_label++;
 }
-
-/* Stubs for later phases */
-int opt_constant_folding(TacFunction *fn) { (void)fn; return 0; }
-int opt_copy_propagation(TacFunction *fn) { (void)fn; return 0; }
-int opt_dead_code_elimination(TacFunction *fn) { (void)fn; return 0; }

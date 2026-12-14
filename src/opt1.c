@@ -281,7 +281,7 @@ static int label_id_of(TacOperand o) {
     return -1;
 }
 
-static int jump_cleanup(TacFunction *fn, OptStats *st) {
+int opt1_jump_cleanup(TacFunction *fn, OptStats *st) {
     int i, changed = 0;
 
     /* goto / if / ifFalse immediately followed by that label */
@@ -417,10 +417,30 @@ static void optimize_function(TacFunction *fn, OptStats *st) {
             }
         }
 
-        if (jump_cleanup(fn, st)) changed = 1;
+        if (opt1_jump_cleanup(fn, st)) changed = 1;
 
         if (!changed) break;
     }
+}
+
+int opt1_fold_and_algebra(TacFunction *fn, OptStats *st) {
+    int i, changed = 0;
+    OptStats local;
+    if (!st) {
+        memset(&local, 0, sizeof(local));
+        st = &local;
+    }
+    for (i = 0; i < fn->instr_count; i++)
+        if (fold_one(fn, i, st)) changed = 1;
+    for (i = 0; i < fn->instr_count; ) {
+        if (fold_temp_const(fn, i, st))
+            changed = 1;
+        else
+            i++;
+    }
+    for (i = 0; i < fn->instr_count; i++)
+        if (algebra_one(fn, i, st)) changed = 1;
+    return changed;
 }
 
 void opt1_run(TacProgram *prog, OptStats *stats) {

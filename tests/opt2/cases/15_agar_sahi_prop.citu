@@ -1,0 +1,8 @@
+adad asal() {
+    mantiqi c;
+    c = sahi;
+    agar (c) {
+        likho("yes\n");
+    }
+    wapas 0;
+}

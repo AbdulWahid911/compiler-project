@@ -1,0 +1,8 @@
+adad asal() {
+    adad dead;
+    adad live;
+    dead = 99;
+    live = 3;
+    likho(live, "\n");
+    wapas 0;
+}

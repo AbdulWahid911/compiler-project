@@ -1093,12 +1093,15 @@ typedef struct TacProgram {
 } TacProgram;
 
 /* Simple basic block for the optimizer (indices into TacFunction.instrs) */
+#define BB_MAX_PRED 64
 typedef struct BasicBlock {
     int id;
     int first_idx;
     int last_idx;
-    int succ[2];        /* up to 2 successors; -1 if unused */
+    int succ[2];        /* up to 2 successors */
     int succ_count;
+    int pred[BB_MAX_PRED];
+    int pred_count;
 } BasicBlock;
 
 void tac_program_init(TacProgram *p);
@@ -1124,15 +1127,30 @@ int opt_dead_code_elimination(TacFunction *fn);
 
 ### 3.7 Optimizer
 
-**Phase 4 part 2 (`opt1`):** a small cleanup over the 1-to-1 TAC (`include/opt1.h`, `src/opt1.c`). Flags `-O1` / `--emit-opt1` write `.opt1.tac`. Five local rules only (see Section 4.1.1). No CFG, no copy prop, no DCE of named stores.
+**Phase 4 part 2 (`opt1`):** small cleanup (`include/opt1.h`, `src/opt1.c`). Flags `-O1` / `--emit-opt1` → `.opt1.tac` (Section 4.1.1).
 
-**Phase 5 (`opt2`):** three heavier passes (stubs remain in `ir.h`):
+**Phase 5 (`opt2`):** CFG + local + global passes (`include/cfg.h`, `include/opt2.h`, `src/cfg.c`, `src/opt2.c`, `src/opt_report.c`).
 
-1. `opt_constant_folding` (extra folds beyond opt1)
-2. `opt_copy_propagation`
-3. `opt_dead_code_elimination`
+Pipeline with `-O2`: TAC → opt1 → (Optimizer 1 → Optimizer 2)× until stable (max 10) → `.opt2.tac` / `.opt.report.txt`.
 
-Full pipeline writes `.opt2.tac` and `.opt.report.txt`. `BasicBlock` is for Phase 5.
+**CFG (`src/cfg.c`):** leaders at function start, every label, and every instruction after `goto` / `if` / `ifFalse` / `ret`. Successors from jumps; predecessors are the reverse.
+
+**Optimizer 1 (per basic block, facts die at block end):**
+
+1. Copy propagation (`x = y` → later uses of `x` become `y` until `x` or `y` is redefined; `call` kills copies involving globals; `read_*` kills the destination)
+2. Constant propagation (same, constants only; then reuse `opt1_fold_and_algebra`)
+3. Local CSE for pure ops (not `div`/`mod`/`fdiv`/loads/calls); second occurrence becomes a copy of the first result
+
+**Optimizer 2 (whole function):**
+
+1. Liveness: for each block  
+   `live_out(B) = ∪ live_in(S)` over successors S  
+   `live_in(B)  = use(B) ∪ (live_out(B) − def(B))`  
+   Bits = locals + params + temps (not globals, not arrays). Globals are always treated as live.
+2. DCE of dead temp/local defs with no side effects; dead `call` results become void calls; never remove `param`/`call`/`print_*`/`read_*`/`ret`/jumps/array stores; keep `div`/`mod`/`fdiv` unless divisor is a nonzero constant
+3. Unreachable blocks + jump cleanup (`opt1_jump_cleanup`)
+
+**Never optimize (intentionally left alone):** globals as dead stores; array memory; calls/prints/reads/params/returns (except dropping an unused call *result*); division by a non-constant; float algebraic identities from opt1.
 
 ---
 
@@ -1165,7 +1183,7 @@ Already covered in `common.h`: `Diagnostic`, `DiagList`, `DIAG_MAX_ERRORS = 20`,
 | 2 Lexer+Parser | `.citu` | `.tokens`, `.ast.txt`, AST | `Token`, `TokenList`, `Node` | `src/lexer.c`, `src/parser.c`, `src/main.c` |
 | 3 Semantic | AST | `.sym.txt`, `.ast.typed.txt` | `Type`, `SymbolTable` | `src/semantic.c` |
 | 4 TAC gen + opt1 | typed AST | `.tac`, `.opt1.tac` | `TacProgram`, `OptStats` | `src/codegen.c`, `src/opt1.c` |
-| 5 Optimize | `.tac` / `.opt1.tac` | `.opt2.tac`, `.opt.report.txt` | `BasicBlock`, opt passes | `src/optimizer.c` |
+| 5 Optimize | TAC | `.opt2.tac`, `.opt.report.txt` | `Cfg`, `BasicBlock`, `OptReport` | `src/cfg.c`, `src/opt2.c`, `src/opt_report.c` |
 | 6 Backend | TAC | `.asm`, `.obj`, `.exe` | slot map, label/data tables | `src/backend_x64.c` |
 
 ---
@@ -1181,7 +1199,7 @@ All artifacts: `out/<basename>.<ext>` (source `foo.citu` → `out/foo.tac`, etc.
 | Semantic | `.sym.txt`, `.ast.typed.txt` | scope-wise symbols; AST with `: type` |
 | Code gen 1 | `.tac` | one TAC instruction per line (`# CITU TAC v1`) |
 | Code gen 2 | `.opt1.tac` | same format, header `# CITU TAC v1 (opt1)`; see 4.1.1 |
-| Optimizer | `.opt2.tac`, `.opt.report.txt` | TAC + pass/fire counts (Phase 5) |
+| Optimizer | `.opt2.tac`, `.opt.report.txt` | `# CITU TAC v1 (opt2)`; report `# CITU OPT REPORT v1` |
 | Backend | `.asm` | NASM Win64; `extern printf, scanf`; `global main` |
 | Assembler | `.obj` | `nasm -f win64` |
 | Linker | `.exe` | `gcc out/x.obj -o out/x.exe` |
@@ -1415,23 +1433,50 @@ ok = t4
 
 ---
 
-### 4.3 CLI (current through Phase 4)
+### 4.3 opt2 examples and report
+
+**Copy propagation** — source `b = 7; a = b; c = a; likho(c);` becomes `print_int 7` after opt2 (copies + DCE).
+
+**Loop (`jabtak` counter)** — `i` and `s` stay live across the back edge; opt2 keeps the increment and the `i < 3` test. Removing `i` would change the trip count, so liveness must see the loop successor.
+
+**Hand check `01_hello_factorial` after opt2:** `asal` prints the same strings; `print_int 5` and `param 5` replace `n` (const prop); `factorial` still returns 1 when `n <= 1`, else `n * factorial(n-1)`. `5 > MAX_N` is false for the sample, so the “done” branch runs — same observable result as unoptimized TAC.
+
+**Hand check loop sketch:** for `s = 0; i = 0; jabtak (i < 3) { s = s + i; i++; }` the CFG has a header block testing `i < 3`, a body that updates `s`/`i`, and a back-edge. Live-out of the body includes `i` and `s` because the header and later `print_int s` need them — so neither store is deleted.
+
+Report shape (abbreviated):
+
+```
+# CITU OPT REPORT v1
+file: 02_loops_arrays.citu
+rounds: N
+
+pass                        fired
+constant folding            …
+…
+instructions: A -> B   (-P%)
+  after opt1: C
+
+function asal
+  B0: … -> …
+```
+
+### 4.4 CLI (current through Phase 5)
 
 ```
 citu.exe <file.citu> [--emit-tokens] [--emit-ast] [--emit-sym] [--emit-typed-ast]
-         [--emit-tac] [--emit-opt1] [-O1] [--out-dir <dir>]
+         [--emit-tac] [--emit-opt1] [--emit-opt2] [--emit-report]
+         [-O1] [-O2] [--out-dir <dir>]
 ```
 
 | Flag | Writes / effect |
 |------|-----------------|
-| `--emit-tokens` | `out/<base>.tokens` |
-| `--emit-ast` | `out/<base>.ast.txt` |
-| `--emit-sym` | `out/<base>.sym.txt` |
-| `--emit-typed-ast` | `out/<base>.ast.typed.txt` |
-| `--emit-tac` | `out/<base>.tac` (unoptimized; written before opt1) |
-| `--emit-opt1` | run opt1, write `out/<base>.opt1.tac` |
-| `-O1` | run opt1 and print a short stats line (use with `--emit-opt1` to save) |
-| `-O2` / `--emit-asm` / `-o` | not implemented yet (Phase 5 / 6) |
+| `--emit-tac` | `out/<base>.tac` (before opts) |
+| `--emit-opt1` | run opt1, write `.opt1.tac` |
+| `--emit-opt2` | run opt1+opt2, write `.opt2.tac` |
+| `--emit-report` | write `.opt.report.txt` (includes CFG) |
+| `-O1` | opt1 + stats line |
+| `-O2` | opt1+opt2 + `opt2: N -> M instructions` |
+| `--emit-asm` / `-o` | not implemented yet (Phase 6) |
 
 ---
 

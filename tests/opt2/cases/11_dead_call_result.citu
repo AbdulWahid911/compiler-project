@@ -1,0 +1,10 @@
+adad foo() {
+    wapas 1;
+}
+
+adad asal() {
+    adad x;
+    x = foo();
+    likho("hi\n");
+    wapas 0;
+}

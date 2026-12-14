@@ -1,0 +1,12 @@
+adad asal() {
+    adad a;
+    adad b;
+    adad x;
+    adad y;
+    parho(a);
+    parho(b);
+    x = a * b;
+    y = a * b;
+    likho(x, y, "\n");
+    wapas 0;
+}

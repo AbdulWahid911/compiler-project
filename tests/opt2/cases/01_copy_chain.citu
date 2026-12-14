@@ -1,0 +1,10 @@
+adad asal() {
+    adad a;
+    adad b;
+    adad c;
+    b = 7;
+    a = b;
+    c = a;
+    likho(c, "\n");
+    wapas 0;
+}

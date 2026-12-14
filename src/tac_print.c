@@ -252,3 +252,7 @@ void tac_write_text(const TacProgram *prog, FILE *f) {
 void tac_write_opt1_text(const TacProgram *prog, FILE *f) {
     tac_write_body(prog, f, "# CITU TAC v1 (opt1)\n");
 }
+
+void tac_write_opt2_text(const TacProgram *prog, FILE *f) {
+    tac_write_body(prog, f, "# CITU TAC v1 (opt2)\n");
+}
