@@ -1,0 +1,7 @@
+adad asal() {
+    adad a[3];
+    a[0] = 1;
+    a[0] += 2;
+    likho(a[0], "\n");
+    wapas 0;
+}

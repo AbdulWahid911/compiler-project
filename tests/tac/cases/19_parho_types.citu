@@ -1,0 +1,9 @@
+adad asal() {
+    adad i;
+    ashariya f;
+    harf c;
+    parho(i);
+    parho(f);
+    parho(c);
+    wapas 0;
+}

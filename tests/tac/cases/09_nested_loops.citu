@@ -1,0 +1,11 @@
+adad asal() {
+    adad i;
+    adad j;
+    i = 0;
+    jabtak (i < 2) {
+        j = 0;
+        jabtak (j < 2) { j++; }
+        i++;
+    }
+    wapas 0;
+}

@@ -1,0 +1,8 @@
+adad fact(adad n) {
+    agar (n <= 1) { wapas 1; }
+    magar { wapas n * fact(n - 1); }
+}
+adad asal() {
+    likho(fact(4), "\n");
+    wapas 0;
+}

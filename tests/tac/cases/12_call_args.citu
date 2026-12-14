@@ -1,0 +1,7 @@
+adad add(adad x, adad y) {
+    wapas x + y;
+}
+adad asal() {
+    likho(add(2, 3), "\n");
+    wapas 0;
+}

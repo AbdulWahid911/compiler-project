@@ -1,0 +1,9 @@
+adad asal() {
+    adad i;
+    i = 0;
+    dohrao (; ; ) {
+        agar (i >= 2) { roko; }
+        i++;
+    }
+    wapas 0;
+}

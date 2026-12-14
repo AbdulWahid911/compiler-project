@@ -15,6 +15,7 @@ call :run_expect_one invalid\*.citu "PARSER INVALID"
 call :run_expect_zero semantic\valid\*.citu "SEMANTIC VALID"
 call :run_semantic_invalid
 call :run_semantic_warnings
+call :run_tac_tests
 
 echo.
 echo Results: !PASS! passed, !FAIL! failed
@@ -89,6 +90,29 @@ for %%F in (semantic\warnings\*.citu) do (
     echo FAIL  %%F  ^(ec=!EC! warning-found=!FOUND!^)
     type "%TEMP%\citu_sem_warn.txt"
     set /a FAIL=!FAIL!+1
+  )
+)
+exit /b 0
+
+:run_tac_tests
+echo.
+echo === TAC (generate and compare) ===
+if not exist tac\out mkdir tac\out
+for %%F in (tac\cases\*.citu) do (
+  "%EXE%" "%%F" --emit-tac --out-dir tac\out >nul 2>&1
+  set EC=!ERRORLEVEL!
+  if not !EC! EQU 0 (
+    echo FAIL  %%F  ^(compile exit !EC!^)
+    set /a FAIL=!FAIL!+1
+  ) else (
+    fc /b "tac\out\%%~nF.tac" "tac\expected\%%~nF.tac" >nul 2>&1
+    if !ERRORLEVEL! EQU 0 (
+      echo PASS  %%F
+      set /a PASS=!PASS!+1
+    ) else (
+      echo FAIL  %%F  ^(TAC mismatch^)
+      set /a FAIL=!FAIL!+1
+    )
   )
 )
 exit /b 0

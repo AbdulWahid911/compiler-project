@@ -1188,27 +1188,50 @@ All artifacts: `out/<basename>.<ext>` (source `foo.citu` → `out/foo.tac`, etc.
 
 ### 4.1 Complete TAC instruction table
 
+Printed text uses the same `+ - * /` symbols for int and float; the IR opcode distinguishes them (`add` vs `fadd`, …).
+
 | Opcode | Syntax | Meaning |
 |--------|--------|---------|
 | assign | `t = x` | copy |
-| add/sub/mul/div/mod | `t = a op b` | arithmetic |
-| neg/not | `t = -a` / `t = !a` | unary |
-| itof | `t = itof a` | adad→ashariya |
-| eq/ne/lt/le/gt/ge | `t = a rel b` | compare → 0/1 |
-| label | `Ln:` | target |
+| add/sub/mul/div/mod | `t = a op b` | integer arithmetic |
+| fadd/fsub/fmul/fdiv | `t = a op b` | float arithmetic |
+| neg / fneg | `t = -a` | unary minus (int / float) |
+| not | `t = not a` | logical not |
+| itof | `t = itof a` | adad/harf → ashariya |
+| eq/ne/lt/le/gt/ge | `t = a rel b` | int compare → 0/1 |
+| feq/fne/flt/fle/fgt/fge | `t = a rel b` | float compare → 0/1 |
+| label | `Ln:` | target (not indented) |
 | goto | `goto Ln` | jump |
 | ifFalse | `ifFalse x goto Ln` | jump if x is 0 |
 | if | `if x goto Ln` | jump if x ≠ 0 |
 | param | `param a` | outgoing arg |
 | call | `t = call f, n` / `call f, n` | call; n = argc |
 | ret | `ret` / `ret a` | return |
-| func | `func name, nparams` | function begin |
-| endfunc | `endfunc` | function end |
 | aload | `t = a[i]` | array load |
 | astore | `a[i] = t` | array store |
-| print_int/float/char/str | `print_int x` … | I/O write |
-| read_int/float/char | `read_int x` … | I/O read |
+| print_int/float/char/str | `print_* x` | I/O write |
+| read_int/float/char | `read_* x` | I/O read |
 
+File also has header lines: `strN = "..."`, `global name : type[= init]`, `func name, nparams`, `local name : type`, `endfunc`.
+
+**Shadowing:** inside a function, the first binding of a name keeps the source name; further shadowed bindings become `name_2`, `name_3`, …
+
+**Short-circuit `&&` / `||` (Phase 4 binding):**
+```
+t1 = 0
+ifFalse a goto L1
+ifFalse b goto L1
+t1 = 1
+L1:
+```
+```
+t1 = 1
+if a goto L2
+if b goto L2
+t1 = 0
+L2:
+```
+Right-hand code is emitted only on the fall-through path after the left-hand test.
 ---
 
 ### 4.2 Worked example — factorial program
@@ -1269,23 +1292,30 @@ Program
       ...
 ```
 
-#### `.tac` (factorial, unoptimized)
+#### `.tac` (factorial, unoptimized — Phase 4 style)
 
 ```
+# CITU TAC v1
+global MAX_N : adad = 10
+
 func factorial, 1
-t1 = n <= 1
-ifFalse t1 goto L1
-ret 1
-goto L2
+local n : adad
+  t1 = n <= 1
+  ifFalse t1 goto L1
+  ret 1
+  goto L2
 L1:
-t2 = n - 1
-param t2
-t3 = call factorial, 1
-t4 = n * t3
-ret t4
+  t2 = n - 1
+  param t2
+  t3 = call factorial, 1
+  t4 = n * t3
+  ret t4
 L2:
+  ret 0
 endfunc
 ```
+
+**Hand check:** if `n <= 1`, return 1; else compute `fact(n-1)` via `param`/`call`, multiply by `n`, return. Final `ret 0` is the safety return at end of function.
 
 #### `.opt1.tac` (same for this function — no foldable constants beyond literals already used)
 

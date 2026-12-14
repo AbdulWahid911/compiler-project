@@ -1,0 +1,12 @@
+adad asal() {
+    adad i;
+    ashariya f;
+    harf c;
+    mantiqi b;
+    i = 1;
+    f = 2.5;
+    c = 'Z';
+    b = sahi;
+    likho("s", i, f, c, b, "\n");
+    wapas 0;
+}

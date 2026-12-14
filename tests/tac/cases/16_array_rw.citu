@@ -1,0 +1,9 @@
+adad asal() {
+    adad a[3];
+    adad i;
+    i = 0;
+    a[i] = 9;
+    parho(a[1]);
+    likho(a[0], "\n");
+    wapas 0;
+}

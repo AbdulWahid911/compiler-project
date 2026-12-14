@@ -4,6 +4,7 @@
 *.asm
 out/
 build/
+tests/tac/out/
 citu.exe
 *.tokens
 *.ast.txt

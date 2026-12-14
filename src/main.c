@@ -1,6 +1,8 @@
 #include "ast.h"
 #include "ast_print.h"
+#include "codegen.h"
 #include "common.h"
+#include "ir.h"
 #include "lexer.h"
 #include "parser.h"
 #include "semantic.h"
@@ -21,7 +23,7 @@
 static void usage(const char *argv0) {
     fprintf(stderr,
             "Usage: %s <file.citu> [--emit-tokens] [--emit-ast] "
-            "[--emit-sym] [--emit-typed-ast] [--out-dir <dir>]\n",
+            "[--emit-sym] [--emit-typed-ast] [--emit-tac] [--out-dir <dir>]\n",
             argv0);
 }
 
@@ -80,40 +82,29 @@ static int diag_warning_count(const DiagList *list) {
 int main(int argc, char **argv) {
     const char *input = NULL;
     const char *out_dir = "out";
-    int emit_tokens = 0;
-    int emit_ast = 0;
-    int emit_sym = 0;
-    int emit_typed = 0;
-    int i;
-    int read_err = 0;
+    int emit_tokens = 0, emit_ast = 0, emit_sym = 0, emit_typed = 0, emit_tac = 0;
+    int i, read_err = 0, errors, warnings;
     char *source;
     Arena arena;
     DiagList diags;
     TokenList tokens;
     SymbolTable symtab;
+    TacProgram tac;
     Node *ast = NULL;
-    char base[256];
-    char path_buf[512];
-    int errors;
-    int warnings;
-    int sem_ok = 0;
+    char base[256], path_buf[512];
+    int any_emit;
 
     for (i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--emit-tokens") == 0) {
-            emit_tokens = 1;
-        } else if (strcmp(argv[i], "--emit-ast") == 0) {
-            emit_ast = 1;
-        } else if (strcmp(argv[i], "--emit-sym") == 0) {
-            emit_sym = 1;
-        } else if (strcmp(argv[i], "--emit-typed-ast") == 0) {
-            emit_typed = 1;
-        } else if (strcmp(argv[i], "--out-dir") == 0) {
+        if (strcmp(argv[i], "--emit-tokens") == 0) emit_tokens = 1;
+        else if (strcmp(argv[i], "--emit-ast") == 0) emit_ast = 1;
+        else if (strcmp(argv[i], "--emit-sym") == 0) emit_sym = 1;
+        else if (strcmp(argv[i], "--emit-typed-ast") == 0) emit_typed = 1;
+        else if (strcmp(argv[i], "--emit-tac") == 0) emit_tac = 1;
+        else if (strcmp(argv[i], "--out-dir") == 0) {
             if (i + 1 >= argc) { usage(argv[0]); return 2; }
             out_dir = argv[++i];
-        } else if (strcmp(argv[i], "--emit-tac") == 0 ||
-                   strcmp(argv[i], "-O1") == 0 ||
-                   strcmp(argv[i], "-O2") == 0 ||
-                   strcmp(argv[i], "-o") == 0) {
+        } else if (strcmp(argv[i], "-O1") == 0 || strcmp(argv[i], "-O2") == 0 ||
+                   strcmp(argv[i], "-o") == 0 || strcmp(argv[i], "--emit-asm") == 0) {
             fprintf(stderr, "error: flag '%s' is not implemented yet\n", argv[i]);
             return 2;
         } else if (argv[i][0] == '-') {
@@ -129,10 +120,7 @@ int main(int argc, char **argv) {
         }
     }
 
-    if (!input) {
-        usage(argv[0]);
-        return 2;
-    }
+    if (!input) { usage(argv[0]); return 2; }
 
     source = read_file(input, &read_err);
     if (!source) {
@@ -144,17 +132,18 @@ int main(int argc, char **argv) {
     diag_list_init(&diags);
     token_list_init(&tokens);
     symtab_init(&symtab, &arena);
+    tac_program_init(&tac);
 
     lexer_tokenize(source, input, &arena, &tokens, &diags);
 
-    if (diag_error_count(&diags) == 0) {
+    if (diag_error_count(&diags) == 0)
         ast = parser_parse(&tokens, &arena, &diags);
-    }
 
-    if (diag_error_count(&diags) == 0 && ast) {
-        sem_ok = semantic_analyze(ast, &arena, &symtab, &diags) ? 1 : 0;
-        (void)sem_ok;
-    }
+    if (diag_error_count(&diags) == 0 && ast)
+        (void)semantic_analyze(ast, &arena, &symtab, &diags);
+
+    if (diag_error_count(&diags) == 0 && ast)
+        codegen_generate(ast, &arena, &tac);
 
     errors = diag_error_count(&diags);
     warnings = diag_warning_count(&diags);
@@ -167,38 +156,25 @@ int main(int argc, char **argv) {
         FILE *f;
         snprintf(path_buf, sizeof(path_buf), "%s/%s.tokens", out_dir, base);
         f = fopen(path_buf, "w");
-        if (!f) {
-            fprintf(stderr, "error: cannot write '%s'\n", path_buf);
-            free(source); token_list_free(&tokens); diag_list_free(&diags);
-            arena_free_all(&arena); return 2;
-        }
+        if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
         lexer_write_tokens(&tokens, f);
         fclose(f);
     }
 
-    if (emit_ast && errors == 0 && ast) {
-        FILE *f;
-        snprintf(path_buf, sizeof(path_buf), "%s/%s.ast.txt", out_dir, base);
-        f = fopen(path_buf, "w");
-        if (!f) {
-            fprintf(stderr, "error: cannot write '%s'\n", path_buf);
-            free(source); token_list_free(&tokens); diag_list_free(&diags);
-            arena_free_all(&arena); return 2;
-        }
-        ast_write_text(ast, f);
-        fclose(f);
-    }
-
     if (errors == 0 && ast) {
+        if (emit_ast) {
+            FILE *f;
+            snprintf(path_buf, sizeof(path_buf), "%s/%s.ast.txt", out_dir, base);
+            f = fopen(path_buf, "w");
+            if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
+            ast_write_text(ast, f);
+            fclose(f);
+        }
         if (emit_sym) {
             FILE *f;
             snprintf(path_buf, sizeof(path_buf), "%s/%s.sym.txt", out_dir, base);
             f = fopen(path_buf, "w");
-            if (!f) {
-                fprintf(stderr, "error: cannot write '%s'\n", path_buf);
-                free(source); token_list_free(&tokens); diag_list_free(&diags);
-                arena_free_all(&arena); return 2;
-            }
+            if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
             symtab_dump(&symtab, f);
             fclose(f);
         }
@@ -206,12 +182,16 @@ int main(int argc, char **argv) {
             FILE *f;
             snprintf(path_buf, sizeof(path_buf), "%s/%s.ast.typed.txt", out_dir, base);
             f = fopen(path_buf, "w");
-            if (!f) {
-                fprintf(stderr, "error: cannot write '%s'\n", path_buf);
-                free(source); token_list_free(&tokens); diag_list_free(&diags);
-                arena_free_all(&arena); return 2;
-            }
+            if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
             ast_write_typed_text(ast, f);
+            fclose(f);
+        }
+        if (emit_tac) {
+            FILE *f;
+            snprintf(path_buf, sizeof(path_buf), "%s/%s.tac", out_dir, base);
+            f = fopen(path_buf, "w");
+            if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
+            tac_write_text(&tac, f);
             fclose(f);
         }
     }
@@ -219,22 +199,22 @@ int main(int argc, char **argv) {
     if (errors > 0) {
         fprintf(stderr, "%d error(s)\n", errors);
         free(source); token_list_free(&tokens); diag_list_free(&diags);
-        arena_free_all(&arena);
+        tac_program_free(&tac); arena_free_all(&arena);
         return 1;
     }
 
-    if (!emit_tokens && !emit_ast && !emit_sym && !emit_typed) {
-        if (warnings > 0) {
-            printf("OK: %s passed semantic analysis (%d warning(s))\n",
-                   input, warnings);
-        } else {
-            printf("OK: %s passed semantic analysis\n", input);
-        }
+    any_emit = emit_tokens || emit_ast || emit_sym || emit_typed || emit_tac;
+    if (!any_emit) {
+        if (warnings > 0)
+            printf("OK: %s compiled to TAC (%d warning(s))\n", input, warnings);
+        else
+            printf("OK: %s compiled to TAC\n", input);
     }
 
     free(source);
     token_list_free(&tokens);
     diag_list_free(&diags);
+    tac_program_free(&tac);
     arena_free_all(&arena);
     return 0;
 }

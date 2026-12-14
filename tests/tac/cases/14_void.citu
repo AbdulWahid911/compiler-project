@@ -1,0 +1,7 @@
+khali say() {
+    likho("hi\n");
+}
+adad asal() {
+    say();
+    wapas 0;
+}

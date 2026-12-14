@@ -1,0 +1,9 @@
+adad g;
+adad arr[4];
+mustaqil adad C = -3;
+adad asal() {
+    g = C;
+    arr[1] = g;
+    likho(arr[1], "\n");
+    wapas 0;
+}
