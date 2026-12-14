@@ -1,0 +1,11 @@
+/* Named var used twice: merge must not treat it like a single-use temp. */
+adad asal() {
+    adad s;
+    adad a;
+    adad b;
+    s = 1 + 2;
+    a = s;
+    b = s;
+    likho(a, b, "\n");
+    wapas 0;
+}

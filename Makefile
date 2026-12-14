@@ -1,4 +1,4 @@
-# Citu Compiler — Phase 4 (TAC code generation)
+# Citu Compiler — Phase 4 (TAC + opt1)
 
 CC      = gcc
 CFLAGS  = -std=c11 -Wall -Wextra -Wpedantic -Iinclude
@@ -6,7 +6,7 @@ LDFLAGS =
 
 SRCS = src/common.c src/lexer.c src/parser.c src/ast_print.c \
        src/types.c src/symtab.c src/semantic.c \
-       src/ir.c src/codegen.c src/tac_print.c src/main.c
+       src/ir.c src/codegen.c src/tac_print.c src/opt1.c src/main.c
 OBJS = $(SRCS:src/%.c=build/%.o)
 TARGET = citu.exe
 
@@ -35,6 +35,7 @@ check-headers:
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/ast.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/symtab.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/ir.h
+	$(CC) $(CFLAGS) -fsyntax-only -x c include/opt1.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/lexer.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/parser.h
 	$(CC) $(CFLAGS) -fsyntax-only -x c include/ast_print.h

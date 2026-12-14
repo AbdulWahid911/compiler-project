@@ -1124,13 +1124,15 @@ int opt_dead_code_elimination(TacFunction *fn);
 
 ### 3.7 Optimizer
 
-Exactly three passes, as function pointers in an array:
+**Phase 4 part 2 (`opt1`):** a small cleanup over the 1-to-1 TAC (`include/opt1.h`, `src/opt1.c`). Flags `-O1` / `--emit-opt1` write `.opt1.tac`. Five local rules only (see Section 4.1.1). No CFG, no copy prop, no DCE of named stores.
 
-1. `opt_constant_folding`
+**Phase 5 (`opt2`):** three heavier passes (stubs remain in `ir.h`):
+
+1. `opt_constant_folding` (extra folds beyond opt1)
 2. `opt_copy_propagation`
 3. `opt_dead_code_elimination`
 
-`-O1` runs a tiny peephole + constant folding into `.opt1.tac`. Full pipeline writes `.opt2.tac` and `.opt.report.txt` (pass name + how many rewrites). `BasicBlock` supports local DCE / folding only — **no** global CFG optimizations beyond that.
+Full pipeline writes `.opt2.tac` and `.opt.report.txt`. `BasicBlock` is for Phase 5.
 
 ---
 
@@ -1162,8 +1164,8 @@ Already covered in `common.h`: `Diagnostic`, `DiagList`, `DIAG_MAX_ERRORS = 20`,
 | 1 Design | — | docs, headers, examples | — | `include/*.h` |
 | 2 Lexer+Parser | `.citu` | `.tokens`, `.ast.txt`, AST | `Token`, `TokenList`, `Node` | `src/lexer.c`, `src/parser.c`, `src/main.c` |
 | 3 Semantic | AST | `.sym.txt`, `.ast.typed.txt` | `Type`, `SymbolTable` | `src/semantic.c` |
-| 4 TAC gen | typed AST | `.tac` | `TacProgram` | `src/codegen.c` |
-| 5 Optimize | `.tac` | `.opt1.tac`, `.opt2.tac`, `.opt.report.txt` | `BasicBlock`, opt passes | `src/optimizer.c` |
+| 4 TAC gen + opt1 | typed AST | `.tac`, `.opt1.tac` | `TacProgram`, `OptStats` | `src/codegen.c`, `src/opt1.c` |
+| 5 Optimize | `.tac` / `.opt1.tac` | `.opt2.tac`, `.opt.report.txt` | `BasicBlock`, opt passes | `src/optimizer.c` |
 | 6 Backend | TAC | `.asm`, `.obj`, `.exe` | slot map, label/data tables | `src/backend_x64.c` |
 
 ---
@@ -1177,9 +1179,9 @@ All artifacts: `out/<basename>.<ext>` (source `foo.citu` → `out/foo.tac`, etc.
 | Lexer | `.tokens` | header `# CITU TOKENS v1`, then `line<TAB>col<TAB>TOKEN_TYPE<TAB>lexeme` |
 | Parser | `.ast.txt` | indented dump, 2 spaces per level |
 | Semantic | `.sym.txt`, `.ast.typed.txt` | scope-wise symbols; AST with `: type` |
-| Code gen 1 | `.tac` | one TAC instruction per line |
-| Code gen 2 | `.opt1.tac` | constant folding + simple peephole |
-| Optimizer | `.opt2.tac`, `.opt.report.txt` | TAC + pass/fire counts |
+| Code gen 1 | `.tac` | one TAC instruction per line (`# CITU TAC v1`) |
+| Code gen 2 | `.opt1.tac` | same format, header `# CITU TAC v1 (opt1)`; see 4.1.1 |
+| Optimizer | `.opt2.tac`, `.opt.report.txt` | TAC + pass/fire counts (Phase 5) |
 | Backend | `.asm` | NASM Win64; `extern printf, scanf`; `global main` |
 | Assembler | `.obj` | `nasm -f win64` |
 | Linker | `.exe` | `gcc out/x.obj -o out/x.exe` |
@@ -1232,6 +1234,34 @@ t1 = 0
 L2:
 ```
 Right-hand code is emitted only on the fall-through path after the left-hand test.
+
+#### 4.1.1 Slightly optimized TAC (`.opt1.tac`)
+
+Produced by `opt1_run` when `-O1` or `--emit-opt1` is set. Same text format as `.tac`, first line `# CITU TAC v1 (opt1)`.
+
+Rules, applied per function, in order, repeated until stable (max 10 rounds):
+
+1. **Constant folding** — if both operands of an arithmetic / relational / `not` / `neg` / `itof` are constants, replace with `t = <constant>` (32-bit wrap for int; skip int `div`/`mod` by 0; float ops folded with IEEE arithmetic; float compares yield int 0/1). Also, adjacent `t = C` whose only use is the next instruction is plugged into that instruction so trees like `2*3+4` still fold fully (local to one use; not general copy propagation).
+2. **Simple integer algebra** — `x+0`, `0+x`, `x-0`, `x*1`, `1*x`, `x/1` → `t = x`; `x*0`, `0*x` → `t = 0`. Never on float ops.
+3. **Temp merge** — adjacent `t1 = …` then `x = t1` (x a named var) becomes `x = …` only if `t1` is read exactly once in the function.
+4. **Jump cleanup** — remove `goto`/`if`/`ifFalse` to the next label; fold constant conditions; delete code after `goto`/`ret` until the next label; remove labels with no jump target.
+5. **Extra final `ret`** — the generator’s trailing `ret` is removed by the unreachable rule when a real `ret` already precedes it.
+
+Never reorder, never drop named-variable stores, never touch `param`/`print_*`/`read_*`/`astore` as side-effect ops (call *results* may still merge into a following assign).
+
+**Constant expression example** — source `adad x = 2 * 3 + 4;`:
+
+Before (typical 1-to-1 TAC):
+```
+  t1 = 2 * 3
+  t2 = t1 + 4
+  x = t2
+```
+After opt1 (fold then merge):
+```
+  x = 10
+```
+
 ---
 
 ### 4.2 Worked example — factorial program
@@ -1315,25 +1345,29 @@ L2:
 endfunc
 ```
 
-**Hand check:** if `n <= 1`, return 1; else compute `fact(n-1)` via `param`/`call`, multiply by `n`, return. Final `ret 0` is the safety return at end of function.
+**Hand check (unoptimized):** if `n <= 1`, return 1; else compute `fact(n-1)` via `param`/`call`, multiply by `n`, return. Final `ret 0` is the safety return at end of function. The `goto L2` after `ret 1` is dead; `L2` only exists for that join.
 
-#### `.opt1.tac` (same for this function — no foldable constants beyond literals already used)
+#### `.opt1.tac` (factorial after jump cleanup)
 
 ```
+# CITU TAC v1 (opt1)
+global MAX_N : adad = 10
+
 func factorial, 1
-t1 = n <= 1
-ifFalse t1 goto L1
-ret 1
-goto L2
+local n : adad
+  t1 = n <= 1
+  ifFalse t1 goto L1
+  ret 1
 L1:
-t2 = n - 1
-param t2
-t3 = call factorial, 1
-t4 = n * t3
-ret t4
-L2:
+  t2 = n - 1
+  param t2
+  t3 = call factorial, 1
+  t4 = n * t3
+  ret t4
 endfunc
 ```
+
+**Hand check (optimized):** Same control flow. `goto L2` is unreachable after `ret 1` and is deleted; with no remaining jump to `L2`, that label and the trailing `ret 0` go away. Temps `t1`…`t4` stay (each is used by a jump, `param`, mul, or `ret`, not a plain `x = t`). Result for any `n` matches the unoptimized TAC.
 
 #### `.asm` snippet — `factorial` (Win64)
 
@@ -1381,23 +1415,23 @@ ok = t4
 
 ---
 
-### 4.3 Planned CLI
+### 4.3 CLI (current through Phase 4)
 
 ```
-citu.exe prog.citu [--emit-tokens] [--emit-ast] [--emit-tac] [-O1|-O2] [-o prog.exe]
+citu.exe <file.citu> [--emit-tokens] [--emit-ast] [--emit-sym] [--emit-typed-ast]
+         [--emit-tac] [--emit-opt1] [-O1] [--out-dir <dir>]
 ```
 
-| Flag | Writes |
-|------|--------|
-| (default) | run full pipeline → `out/<base>.exe` (and intermediate under `out/` as needed) |
+| Flag | Writes / effect |
+|------|-----------------|
 | `--emit-tokens` | `out/<base>.tokens` |
-| `--emit-ast` | `out/<base>.ast.txt` (and typed dump after Phase 3 if available) |
-| `--emit-tac` | `out/<base>.tac` |
-| `-O1` | also `out/<base>.opt1.tac` |
-| `-O2` | also `out/<base>.opt2.tac`, `out/<base>.opt.report.txt` |
-| `-o name.exe` | linked executable path (default `out/<base>.exe`) |
-
-Semantic dumps `.sym.txt` / `.ast.typed.txt` are always written when semantic analysis runs (simple default; no extra flag).
+| `--emit-ast` | `out/<base>.ast.txt` |
+| `--emit-sym` | `out/<base>.sym.txt` |
+| `--emit-typed-ast` | `out/<base>.ast.typed.txt` |
+| `--emit-tac` | `out/<base>.tac` (unoptimized; written before opt1) |
+| `--emit-opt1` | run opt1, write `out/<base>.opt1.tac` |
+| `-O1` | run opt1 and print a short stats line (use with `--emit-opt1` to save) |
+| `-O2` / `--emit-asm` / `-o` | not implemented yet (Phase 5 / 6) |
 
 ---
 

@@ -8,13 +8,13 @@ if not exist build mkdir build
 if not exist out mkdir out
 
 echo [Citu] Compiling...
-for %%F in (common lexer parser ast_print types symtab semantic ir codegen tac_print main) do (
+for %%F in (common lexer parser ast_print types symtab semantic ir codegen tac_print opt1 main) do (
   %CC% %CFLAGS% -c src/%%F.c -o build/%%F.o
   if errorlevel 1 goto :fail
 )
 
 echo [Citu] Linking citu.exe...
-%CC% %CFLAGS% -o citu.exe build/common.o build/lexer.o build/parser.o build/ast_print.o build/types.o build/symtab.o build/semantic.o build/ir.o build/codegen.o build/tac_print.o build/main.o
+%CC% %CFLAGS% -o citu.exe build/common.o build/lexer.o build/parser.o build/ast_print.o build/types.o build/symtab.o build/semantic.o build/ir.o build/codegen.o build/tac_print.o build/opt1.o build/main.o
 if errorlevel 1 goto :fail
 
 echo [Citu] Build OK: citu.exe

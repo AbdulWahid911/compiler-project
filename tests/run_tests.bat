@@ -16,6 +16,7 @@ call :run_expect_zero semantic\valid\*.citu "SEMANTIC VALID"
 call :run_semantic_invalid
 call :run_semantic_warnings
 call :run_tac_tests
+call :run_opt1_tests
 
 echo.
 echo Results: !PASS! passed, !FAIL! failed
@@ -111,6 +112,29 @@ for %%F in (tac\cases\*.citu) do (
       set /a PASS=!PASS!+1
     ) else (
       echo FAIL  %%F  ^(TAC mismatch^)
+      set /a FAIL=!FAIL!+1
+    )
+  )
+)
+exit /b 0
+
+:run_opt1_tests
+echo.
+echo === OPT1 (generate and compare) ===
+if not exist opt1\out mkdir opt1\out
+for %%F in (opt1\cases\*.citu) do (
+  "%EXE%" "%%F" --emit-opt1 --out-dir opt1\out >nul 2>&1
+  set EC=!ERRORLEVEL!
+  if not !EC! EQU 0 (
+    echo FAIL  %%F  ^(compile exit !EC!^)
+    set /a FAIL=!FAIL!+1
+  ) else (
+    fc /b "opt1\out\%%~nF.opt1.tac" "opt1\expected\%%~nF.opt1.tac" >nul 2>&1
+    if !ERRORLEVEL! EQU 0 (
+      echo PASS  %%F
+      set /a PASS=!PASS!+1
+    ) else (
+      echo FAIL  %%F  ^(opt1 TAC mismatch^)
       set /a FAIL=!FAIL!+1
     )
   )

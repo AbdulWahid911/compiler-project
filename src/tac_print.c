@@ -198,10 +198,10 @@ static void print_instr(FILE *f, const TacInstr *in) {
     }
 }
 
-void tac_write_text(const TacProgram *prog, FILE *f) {
+static void tac_write_body(const TacProgram *prog, FILE *f, const char *banner) {
     int i, j;
 
-    fprintf(f, "# CITU TAC v1\n");
+    fprintf(f, "%s", banner);
 
     for (i = 0; i < prog->string_count; i++) {
         fprintf(f, "str%d = ", prog->strings[i].id);
@@ -243,4 +243,12 @@ void tac_write_text(const TacProgram *prog, FILE *f) {
             print_instr(f, &fn->instrs[j]);
         fputs("endfunc\n\n", f);
     }
+}
+
+void tac_write_text(const TacProgram *prog, FILE *f) {
+    tac_write_body(prog, f, "# CITU TAC v1\n");
+}
+
+void tac_write_opt1_text(const TacProgram *prog, FILE *f) {
+    tac_write_body(prog, f, "# CITU TAC v1 (opt1)\n");
 }

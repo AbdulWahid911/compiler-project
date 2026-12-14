@@ -7,8 +7,8 @@ Simple multi-phase compiler for **Citu** (C-like language with Roman Urdu keywor
 - [x] Phase 1 — design, examples, headers
 - [x] Phase 2 — Lexer and parser
 - [x] Phase 3 — Semantic analysis
-- [x] Phase 4 — Code generation (TAC, 1-to-1)
-- [ ] Phase 5 — Optimizer
+- [x] Phase 4 — TAC codegen + slight opt1 cleanup
+- [ ] Phase 5 — Optimizer (copy prop, DCE, …)
 - [ ] Phase 6 — x86-64 backend
 
 ## Build
@@ -23,7 +23,7 @@ mingw32-make
 
 ```bat
 citu.exe prog.citu
-citu.exe prog.citu --emit-tokens --emit-ast --emit-sym --emit-typed-ast --emit-tac
+citu.exe prog.citu --emit-tokens --emit-ast --emit-sym --emit-typed-ast --emit-tac --emit-opt1 -O1
 ```
 
 | Flag | Output under `out/` |
@@ -33,6 +33,8 @@ citu.exe prog.citu --emit-tokens --emit-ast --emit-sym --emit-typed-ast --emit-t
 | `--emit-sym` | `<base>.sym.txt` |
 | `--emit-typed-ast` | `<base>.ast.typed.txt` |
 | `--emit-tac` | `<base>.tac` |
+| `--emit-opt1` | `<base>.opt1.tac` (runs cleanup) |
+| `-O1` | run opt1 + print a short stats line |
 | `--out-dir DIR` | output folder (default `out`) |
 
 Exit codes: `0` ok, `1` errors, `2` bad usage.

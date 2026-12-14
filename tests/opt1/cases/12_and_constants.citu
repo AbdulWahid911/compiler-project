@@ -1,0 +1,6 @@
+adad asal() {
+    mantiqi c;
+    c = sahi && ghalat;
+    likho(c, "\n");
+    wapas 0;
+}

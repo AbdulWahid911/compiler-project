@@ -4,6 +4,7 @@
 #include "common.h"
 #include "ir.h"
 #include "lexer.h"
+#include "opt1.h"
 #include "parser.h"
 #include "semantic.h"
 #include "symtab.h"
@@ -23,7 +24,8 @@
 static void usage(const char *argv0) {
     fprintf(stderr,
             "Usage: %s <file.citu> [--emit-tokens] [--emit-ast] "
-            "[--emit-sym] [--emit-typed-ast] [--emit-tac] [--out-dir <dir>]\n",
+            "[--emit-sym] [--emit-typed-ast] [--emit-tac] [--emit-opt1] "
+            "[-O1] [--out-dir <dir>]\n",
             argv0);
 }
 
@@ -82,7 +84,8 @@ static int diag_warning_count(const DiagList *list) {
 int main(int argc, char **argv) {
     const char *input = NULL;
     const char *out_dir = "out";
-    int emit_tokens = 0, emit_ast = 0, emit_sym = 0, emit_typed = 0, emit_tac = 0;
+    int emit_tokens = 0, emit_ast = 0, emit_sym = 0, emit_typed = 0;
+    int emit_tac = 0, emit_opt1 = 0, do_opt1 = 0, flag_o1 = 0;
     int i, read_err = 0, errors, warnings;
     char *source;
     Arena arena;
@@ -90,6 +93,7 @@ int main(int argc, char **argv) {
     TokenList tokens;
     SymbolTable symtab;
     TacProgram tac;
+    OptStats stats;
     Node *ast = NULL;
     char base[256], path_buf[512];
     int any_emit;
@@ -100,11 +104,18 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--emit-sym") == 0) emit_sym = 1;
         else if (strcmp(argv[i], "--emit-typed-ast") == 0) emit_typed = 1;
         else if (strcmp(argv[i], "--emit-tac") == 0) emit_tac = 1;
-        else if (strcmp(argv[i], "--out-dir") == 0) {
+        else if (strcmp(argv[i], "--emit-opt1") == 0) {
+            emit_opt1 = 1;
+            do_opt1 = 1;
+        } else if (strcmp(argv[i], "-O1") == 0) {
+            do_opt1 = 1;
+            flag_o1 = 1;
+        } else if (strcmp(argv[i], "--out-dir") == 0) {
             if (i + 1 >= argc) { usage(argv[0]); return 2; }
             out_dir = argv[++i];
-        } else if (strcmp(argv[i], "-O1") == 0 || strcmp(argv[i], "-O2") == 0 ||
-                   strcmp(argv[i], "-o") == 0 || strcmp(argv[i], "--emit-asm") == 0) {
+        } else if (strcmp(argv[i], "-O2") == 0 ||
+                   strcmp(argv[i], "-o") == 0 ||
+                   strcmp(argv[i], "--emit-asm") == 0) {
             fprintf(stderr, "error: flag '%s' is not implemented yet\n", argv[i]);
             return 2;
         } else if (argv[i][0] == '-') {
@@ -186,12 +197,33 @@ int main(int argc, char **argv) {
             ast_write_typed_text(ast, f);
             fclose(f);
         }
+        /* write unoptimized TAC before opt1 mutates the program */
         if (emit_tac) {
             FILE *f;
             snprintf(path_buf, sizeof(path_buf), "%s/%s.tac", out_dir, base);
             f = fopen(path_buf, "w");
             if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
             tac_write_text(&tac, f);
+            fclose(f);
+        }
+
+        if (do_opt1) {
+            opt1_run(&tac, &stats);
+            if (flag_o1) {
+                printf("opt1: folded %d, algebra %d, merged temps %d, "
+                       "jumps removed %d, unreachable %d, labels removed %d\n",
+                       stats.folded, stats.algebra, stats.merged,
+                       stats.jumps_removed, stats.unreachable,
+                       stats.labels_removed);
+            }
+        }
+
+        if (emit_opt1) {
+            FILE *f;
+            snprintf(path_buf, sizeof(path_buf), "%s/%s.opt1.tac", out_dir, base);
+            f = fopen(path_buf, "w");
+            if (!f) { fprintf(stderr, "error: cannot write '%s'\n", path_buf); return 2; }
+            tac_write_opt1_text(&tac, f);
             fclose(f);
         }
     }
@@ -203,7 +235,8 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    any_emit = emit_tokens || emit_ast || emit_sym || emit_typed || emit_tac;
+    any_emit = emit_tokens || emit_ast || emit_sym || emit_typed ||
+               emit_tac || emit_opt1;
     if (!any_emit) {
         if (warnings > 0)
             printf("OK: %s compiled to TAC (%d warning(s))\n", input, warnings);
